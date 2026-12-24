@@ -16,7 +16,7 @@ It installs only for you, without administrator rights. **Run without installing
 
 You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Control is on in Windows 11, it blocks unsigned programs and there is no "Run anyway" button; you can [build the program yourself](#build-it-yourself) to read what you run, but Smart App Control may still block the result.
 
-**Update:** download the new file and open it. It replaces the old version and keeps your settings.
+**Update:** when a new version is out, a line appears at the bottom of the widget. Click **Update** and it downloads and replaces itself, keeping your settings. The cross hides the line until the next version. You can also download the new file and open it.
 
 **Remove:** Windows Settings → Apps → Installed apps → Watt Widget → Uninstall. Settings are deleted too.
 
@@ -49,7 +49,7 @@ Everything else works without them.
 | Power supply rating | Read over USB from some Corsair and NZXT units. Others report nothing, so it is estimated from your parts and corrected upwards if your computer draws more. |
 | Overheating limits | The graphics card's own limit from its driver, and a table of processor families |
 
-The program has no network code: it sends nothing and does not check for updates.
+**Internet:** the program goes online only to ask GitHub for the number of the latest version, shortly after it starts and then twice a day, and to download an update when you click the button. It sends nothing about you or your computer. Turn the check off with **Tell me about new versions** in the settings.
 
 ## What has been tested
 

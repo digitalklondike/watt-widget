@@ -16,6 +16,7 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\logic.ps1
       - name: Install, update and remove on this clean machine
+        timeout-minutes: 4
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\install.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

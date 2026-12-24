@@ -78,6 +78,28 @@ try {
   Check 'the file and the folder are gone' (-not (Test-Path $s.Folder))
 } finally { Remove-Item $reg -Recurse -Force -ErrorAction SilentlyContinue }
 
+# --- new versions, from a small web server of our own that answers like GitHub
+$port = 20000 + $PID % 20000; $site = "http://localhost:$port"; $here = (Resolve-Path $Exe).Path; $ver = $asm.GetName().Version
+$ps = [PowerShell]::Create().AddScript({ param($site, $exe, $tag)
+  $l = New-Object Net.HttpListener; $l.Prefixes.Add("$site/"); $l.Start()
+  while ($true) { $c = $l.GetContext(); $r = $c.Response; $path = $c.Request.Url.AbsolutePath
+    if ($path -eq '/stop') { $r.Close(); break }
+    elseif ($path -eq '/releases/latest') { $r.StatusCode = 302; $r.Headers['Location'] = "$site/releases/tag/$tag" }
+    elseif ($path -eq "/releases/download/$tag/WattWidget.exe") { $b = [IO.File]::ReadAllBytes($exe); $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length) }
+    elseif ($path -eq '/none/releases/latest') { $r.StatusCode = 302; $r.Headers['Location'] = "$site/none/releases" }
+    else { $r.StatusCode = 404 }
+    $r.Close() }
+  $l.Stop() }).AddArgument($site).AddArgument($here).AddArgument("v$($ver.ToString(3))")
+[void]$ps.BeginInvoke(); Start-Sleep -Milliseconds 700
+$up = New-Object WattWidget.Updater; $up.Site = $site; $up.File = Join-Path ([IO.Path]::GetTempPath()) "WattWidgetTest$PID.exe"; $script:p = 0
+$new = $up.Latest(); Check "finds the latest release: $new" ($new -eq $ver)
+$up.Download($new, [Action[double]] { param($x) $script:p = $x }); Check "downloads all of it: $([int]($script:p * 100))%" ((Get-FileHash $up.File).Hash -eq (Get-FileHash $here).Hash -and $script:p -eq 1)
+$refused = $false; try { $up.Download([Version]'99.0.0.0', [Action[double]] { }) } catch { $refused = $true }; Check 'a file of another version is refused and deleted' ($refused -and -not (Test-Path $up.File))
+$up.Site = "$site/none"; Check 'no releases yet: nothing' ($null -eq $up.Latest())
+$up.Site = $site; try { [void](Invoke-WebRequest "$site/stop" -UseBasicParsing) } catch { }; Start-Sleep -Milliseconds 300
+$quiet = $false; try { [void]$up.Latest() } catch { $quiet = $_.Exception.InnerException -is [Net.WebException] }; Check 'no internet: an error the program expects' $quiet
+Check 'short names' ([WattWidget.Updater]::Short('1.6.0.0') -eq '1.6' -and [WattWidget.Updater]::Short('1.6.1.0') -eq '1.6.1')
+
 # --- languages: every text in all three
 foreach ($l in [WattWidget.L]::Codes) { [WattWidget.L]::Use($l); $empty = @([WattWidget.L]::Keys | Where-Object { -not [WattWidget.L]::T($_) }); Check "texts in $l" ($empty.Count -eq 0) }
 Check "language of this Windows: $([WattWidget.L]::OfWindows())" ([WattWidget.L]::Codes -contains [WattWidget.L]::OfWindows())

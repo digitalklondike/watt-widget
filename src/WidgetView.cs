@@ -10,11 +10,11 @@ namespace WattWidget
     /// <summary>Draws the whole widget. Everything is painted by hand, so an update costs almost nothing.</summary>
     public class WidgetView : FrameworkElement
     {
-        const double FullW = 312, Edge = 8, Gap = 6, PowerH = 200, PowerShortH = 158, ChipH = 142, RamH = 78, CompactH = 56;
+        const double FullW = 312, Edge = 8, Gap = 6, PowerH = 200, PowerShortH = 158, ChipH = 142, RamH = 78, CompactH = 56, NoticeH = 46;
         const double WallItemW = 108, ChipItemW = 116, RamItemW = 92;
         const int HistorySize = 60;
 
-        public event Action PinClicked, SettingsClicked, CompactClicked, HideClicked;
+        public event Action PinClicked, SettingsClicked, CompactClicked, HideClicked, NoticeAccepted, NoticeClosed;
 
         readonly Settings cfg;
         Theme theme = Theme.Dark;
@@ -22,6 +22,7 @@ namespace WattWidget
         readonly LensCard powerCard = new LensCard(), cpuCard = new LensCard(), gpuCard = new LensCard(), ramCard = new LensCard();
         readonly List<double> history = new List<double>();
         double cpuStress = double.NaN, gpuStress = double.NaN, psuStress = double.NaN, ramStress = double.NaN; // eased, so colours flow
+        string noticeText, noticeShort, noticeButton; // a line under the cards: a new version is out
         bool beat; // flips every second; a critical card breathes with it
 
         static readonly FontFamily Font = new FontFamily("Suisse Int'l, Segoe UI Variable Display, Segoe UI");
@@ -47,7 +48,7 @@ namespace WattWidget
             {
                 Width = Math.Max(184, 16 + (cfg.ShowPower ? WallItemW : 0) + (cfg.ShowCpu ? ChipItemW : 0)
                     + (cfg.ShowGpu ? ChipItemW : 0) + (cfg.ShowRam ? RamItemW : 0));
-                Height = CompactH;
+                Height = CompactH + (noticeText == null ? 0 : NoticeH);
             }
             else
             {
@@ -56,9 +57,20 @@ namespace WattWidget
                 if (cfg.ShowPower) h += Gap + (cfg.PsuLine ? PowerH : PowerShortH);
                 if (cfg.ShowCpu || cfg.ShowGpu) h += Gap + ChipH;
                 if (cfg.ShowRam) h += Gap + RamH;
-                Height = h;
+                Height = h + (noticeText == null ? 0 : Gap + NoticeH);
             }
             InvalidateVisual();
+        }
+
+        /// <summary>Shows a line of text with a button and a cross under the cards; null removes it.</summary>
+        /// <param name="shortText">Used when the widget is too narrow.</param>
+        /// <param name="button">Null: nothing to press right now.</param>
+        public void SetNotice(string text, string shortText, string button)
+        {
+            noticeText = string.IsNullOrEmpty(text) ? null : text;
+            noticeShort = shortText;
+            noticeButton = string.IsNullOrEmpty(button) ? null : button;
+            ApplySettings();
         }
 
         public void Update(Sample s)
@@ -94,6 +106,8 @@ namespace WattWidget
         /// <summary>Returns true when the click landed on a button, so the window must not start dragging.</summary>
         public bool HandleClick(Point p)
         {
+            if (noticeText != null && NoticeCloseRect.Contains(p)) { if (NoticeClosed != null) NoticeClosed(); return true; }
+            if (NoticeButtonRect.Contains(p)) { if (NoticeAccepted != null) NoticeAccepted(); return true; }
             Action[] actions = { HideClicked, CompactClicked, PinClicked, SettingsClicked };
             for (int i = 0; i < actions.Length; i++)
                 if (ButtonRect(i).Contains(p))
@@ -102,6 +116,45 @@ namespace WattWidget
                     return true;
                 }
             return false;
+        }
+
+        // ---------- notice ----------
+
+        Rect NoticeRect { get { return new Rect(Edge, Height - Edge - (cfg.Compact ? NoticeH - 6 : NoticeH), Width - 2 * Edge, cfg.Compact ? NoticeH - 6 : NoticeH); } }
+        public Rect NoticeCloseRect { get { Rect r = NoticeRect; return new Rect(r.Right - 9 - 28, r.Y + (r.Height - 28) / 2, 28, 28); } }
+        public Rect NoticeButtonRect
+        {
+            get
+            {
+                if (noticeText == null || noticeButton == null) return Rect.Empty;
+                double w = Text(noticeButton, Regular, 12, theme.Text.Ink).Width + 24;
+                Rect x = NoticeCloseRect;
+                return new Rect(x.X - 6 - w, x.Y, w, 28);
+            }
+        }
+
+        void DrawNotice(DrawingContext dc)
+        {
+            Rect r = NoticeRect, close = NoticeCloseRect, button = NoticeButtonRect;
+            Point mouse = Mouse.GetPosition(this);
+            dc.DrawRoundedRectangle(new SolidColorBrush(theme.Card), null, r, r.Height / 2, r.Height / 2);
+
+            double left = r.X + 18, end = (button.IsEmpty ? close.X : button.X) - 8;
+            FormattedText t = Text(noticeText, Regular, 13, theme.Text.Ink);
+            if (left + t.Width > end) t = Text(noticeShort, Regular, 13, theme.Text.Ink);
+            dc.DrawText(t, new Point(left, r.Y + (r.Height - t.Height) / 2));
+
+            if (!button.IsEmpty)
+            {
+                dc.PushOpacity(button.Contains(mouse) ? 0.85 : 1);
+                dc.DrawRoundedRectangle(theme.Text.Ink, null, button, 14, 14);
+                dc.Pop();
+                FormattedText b = Text(noticeButton, Regular, 12, new SolidColorBrush(theme.Card));
+                dc.DrawText(b, new Point(button.X + 12, button.Y + (28 - b.Height) / 2));
+            }
+            dc.DrawEllipse(close.Contains(mouse) ? theme.ButtonHover : theme.Button, null, new Point(close.X + 14, close.Y + 14), 14, 14);
+            FormattedText c = Text("\uE711", IconFace, 10, theme.Text.Ink);
+            dc.DrawText(c, new Point(close.X + (28 - c.Width) / 2, close.Y + (28 - c.Height) / 2));
         }
 
         void DrawButtons(DrawingContext dc)
@@ -126,6 +179,7 @@ namespace WattWidget
         protected override void OnRender(DrawingContext dc)
         {
             if (cfg.Compact) RenderCompact(dc); else RenderFull(dc);
+            if (noticeText != null) DrawNotice(dc);
         }
 
         void RenderFull(DrawingContext dc)

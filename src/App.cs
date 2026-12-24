@@ -129,6 +129,10 @@ namespace WattWidget
         int bannerFor = -1; // 0 = power supply, 1 = processor, 2 = graphics card
         bool reading;
         Sample last;
+        readonly Updater updater = new Updater();
+        readonly DispatcherTimer updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) }; // then twice a day
+        Version newVersion; // null: nothing newer is known
+        bool updating, updateFailed;
 
         public Controller(Settings settings, bool persist)
         {
@@ -155,6 +159,8 @@ namespace WattWidget
             win.View.CompactClicked += delegate { cfg.Compact = !cfg.Compact; ApplySettings(); };
             win.View.HideClicked += delegate { SetVisible(false); };
             win.View.SettingsClicked += OpenSettings;
+            win.View.NoticeAccepted += Update;
+            win.View.NoticeClosed += CloseNotice;
             win.MouseRightButtonUp += delegate { tray.ContextMenuStrip.Show(Forms.Cursor.Position); };
             alerts.BecameCritical += Notify;
             banner.Dismissed += DismissBanner;
@@ -187,6 +193,9 @@ namespace WattWidget
             if (cfg.Visible) SetVisible(true);
             timer.Tick += delegate { Tick(); };
             timer.Start();
+
+            updateTimer.Tick += delegate { updateTimer.Interval = TimeSpan.FromHours(12); LookForUpdate(); };
+            if (saveSettings) { updater.CleanUp(); updateTimer.Start(); }
         }
 
         async void Tick()
@@ -239,6 +248,7 @@ namespace WattWidget
             win.SetGlass(cfg.Opacity, cfg.Blur);
             win.BringUp();
             LabelMenu();
+            ShowNewVersion();
             if (settingsWindow != null) settingsWindow.Refresh();
             SavePlace();
         }
@@ -251,6 +261,9 @@ namespace WattWidget
                 settingsWindow.Changed += ApplySettings;
                 settingsWindow.PreviewRequested += PreviewAlert;
                 settingsWindow.ReportRequested += CopyReport;
+                settingsWindow.UpdateRequested += Update;
+                settingsWindow.NewVersion = newVersion;
+                settingsWindow.Refresh();
                 settingsWindow.Closed += delegate { settingsWindow = null; };
                 settingsWindow.Show();
             }
@@ -274,6 +287,83 @@ namespace WattWidget
                 + "\nGPU: " + h.GpuName + (s.DiscreteGpu ? "" : " (built in)") + ", load " + n(s.GpuLoad) + " %, " + n(s.GpuTemp) + " C, " + n(s.GpuWatts) + " W, alarm at " + n(s.GpuLimit) + " C"
                 + "\nPower supply: " + (h.Laptop ? "n/a" : cfg.PsuWatts + " W, " + cfg.PsuSource + " " + cfg.PsuModel).TrimEnd()
                 + "\nRAM: " + n(s.RamUsedGb) + " of " + n(s.RamTotalGb) + " GB";
+        }
+
+        // ---------- new versions ----------
+
+        async void LookForUpdate()
+        {
+            if (!cfg.Updates || updating) return;
+            try
+            {
+                Version v = await Task.Run(() => updater.Latest());
+                if (v != null && v > Setup.ThisVersion) Offer(v);
+            }
+            catch (System.Net.WebException) { /* no internet; there is another try later */ }
+            catch (Exception e) { Log.Once(e); }
+        }
+
+        /// <summary>Tells about a new version in the widget, the menu and the settings.</summary>
+        public void Offer(Version v)
+        {
+            newVersion = v;
+            ShowNewVersion();
+            if (settingsWindow != null) { settingsWindow.NewVersion = v; settingsWindow.Refresh(); }
+        }
+
+        void ShowNewVersion()
+        {
+            if (updating) return;
+            string v = newVersion == null ? "" : Updater.Short(newVersion);
+            update.Visible = newVersion != null;
+            update.Text = L.T("updateTo", v);
+            if (newVersion == null || !cfg.Updates || cfg.SkipVersion == v) Notice(null, null, null);
+            else Notice(L.T("newVersion", v), v, L.T("update"));
+        }
+
+        void Notice(string text, string shortText, string button)
+        {
+            win.View.SetNotice(text, shortText, button);
+            if (win.IsVisible) win.KeepOnScreen();
+        }
+
+        /// <summary>The cross: this version is not mentioned in the widget again, the next one is.</summary>
+        void CloseNotice()
+        {
+            if (newVersion != null) cfg.SkipVersion = Updater.Short(newVersion);
+            if (updating) Notice(null, null, null); else ShowNewVersion();
+            Save();
+        }
+
+        async void Update()
+        {
+            if (updating || newVersion == null) return;
+            // Not installed, or the last try failed: the page has the file and the instructions.
+            if (!Setup.Current.RunsFromHere || updateFailed) { System.Diagnostics.Process.Start(Setup.Site + "/releases/latest"); return; }
+            updating = true;
+            string v = Updater.Short(newVersion);
+            try
+            {
+                int shown = -1;
+                Action<double> progress = p =>
+                {
+                    int percent = (int)(p * 100);
+                    if (percent / 5 == shown) return;
+                    shown = percent / 5;
+                    win.Dispatcher.BeginInvoke(new Action(delegate { if (updating) Notice(L.T("loading", v, percent), percent + "%", null); }));
+                };
+                progress(0);
+                await Task.Run(() => updater.Download(newVersion, progress));
+                Notice(L.T("installing", v), v, null);
+                updater.Start(); // it asks this copy to quit
+            }
+            catch (Exception e)
+            {
+                Log.Once(e);
+                updating = false;
+                updateFailed = true;
+                Notice(L.T("updateFail"), v, L.T("openSite"));
+            }
         }
 
         // ---------- alerts ----------
@@ -395,7 +485,7 @@ namespace WattWidget
 
         // ---------- tray menu ----------
 
-        Forms.ToolStripMenuItem show, pin, compact, through, options, auto, exit;
+        Forms.ToolStripMenuItem show, pin, compact, through, options, auto, update, exit;
 
         Forms.ContextMenuStrip BuildMenu()
         {
@@ -405,12 +495,14 @@ namespace WattWidget
             through = Item(delegate { cfg.ClickThrough = !cfg.ClickThrough; ApplySettings(); });
             options = Item(delegate { OpenSettings(); });
             auto = Item(delegate { ToggleAutostart(); if (settingsWindow != null) settingsWindow.Refresh(); });
+            update = Item(delegate { Update(); });
+            update.Visible = false;
             exit = Item(delegate { Quit(); });
             LabelMenu();
 
             var m = new Forms.ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, ShowCheckMargin = true };
             m.Items.AddRange(new Forms.ToolStripItem[] { show, pin, compact, through, new Forms.ToolStripSeparator(),
-                options, auto, new Forms.ToolStripSeparator(), exit });
+                options, auto, update, new Forms.ToolStripSeparator(), exit });
             m.Opening += delegate
             {
                 show.Checked = win.IsVisible;
@@ -501,7 +593,7 @@ namespace WattWidget
 
         /// <summary>
         /// No arguments: installs, updates or runs, whatever is needed. --install [--no-autostart]: installs without questions.
-        /// --uninstall [--quiet]: removes. --test: runs right here, without settings.
+        /// --update: gets the latest release right away. --uninstall [--quiet]: removes. --test: runs right here, without settings.
         /// </summary>
         [STAThread]
         static int Main(string[] args)
@@ -516,6 +608,7 @@ namespace WattWidget
                 try
                 {
                     if (has("--uninstall")) return Remove(quiet);
+                    if (has("--update")) return UpdateNow();
                     if (!Setup.Current.RunsFromHere && !ContinueHere(has("--install"), !has("--no-autostart"))) return 0;
                 }
                 catch (Exception e)
@@ -554,6 +647,16 @@ namespace WattWidget
             }
             setup.Start();
             return false;
+        }
+
+        static int UpdateNow()
+        {
+            var updater = new Updater();
+            Version v = updater.Latest();
+            if (v == null || v <= Setup.ThisVersion) return 0;
+            updater.Download(v, delegate { });
+            updater.Start();
+            return 0;
         }
 
         static int Remove(bool quiet)

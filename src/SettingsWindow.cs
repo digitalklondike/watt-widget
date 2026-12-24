@@ -14,7 +14,8 @@ namespace WattWidget
     /// <summary>The settings window. Its layout is in Settings.xaml; every change applies at once.</summary>
     public class SettingsWindow : Window
     {
-        public event Action Changed, PreviewRequested, ReportRequested;
+        public event Action Changed, PreviewRequested, ReportRequested, UpdateRequested;
+        public Version NewVersion; // null: nothing newer is known
 
         readonly Settings cfg;
         readonly Hardware hw;
@@ -47,7 +48,11 @@ namespace WattWidget
             Find<FrameworkElement>("TitleBar").MouseLeftButtonDown += delegate { DragMove(); };
             Find<Button>("CloseButton").Click += delegate { Close(); };
             Find<Button>("PreviewButton").Click += delegate { if (PreviewRequested != null) PreviewRequested(); };
-            Find<Button>("SiteButton").Click += delegate { Process.Start(Setup.Site + "/releases"); };
+            Find<Button>("SiteButton").Click += delegate
+            {
+                if (NewVersion == null) Process.Start(Setup.Site + "/releases");
+                else if (UpdateRequested != null) UpdateRequested();
+            };
             Find<Button>("ReportButton").Click += delegate
             {
                 if (ReportRequested != null) ReportRequested();
@@ -67,6 +72,7 @@ namespace WattWidget
             BindSwitch("Notify", () => cfg.Notify, v => cfg.Notify = v);
             BindSwitch("Banner", () => cfg.Banner, v => cfg.Banner = v);
             BindSwitch("Sound", () => cfg.Sound, v => cfg.Sound = v);
+            BindSwitch("Updates", () => cfg.Updates, v => cfg.Updates = v);
             BindSwitch("AutoStart", () => Setup.Current.Autostart, v => Controller.ToggleAutostart());
 
             BindChoice("Lang_", L.Codes, () => cfg.Language, v => cfg.Language = v);
@@ -90,6 +96,7 @@ namespace WattWidget
                 Ui.Dress(root, Theme.For(cfg.Theme));
                 Find<TextBlock>("VersionText").Text = L.T("sVersion", Setup.ThisVersion.ToString(2));
                 Find<Button>("ReportButton").Content = L.T("sReport");
+                Find<Button>("SiteButton").Content = NewVersion == null ? L.T("sUpdates") : L.T("updateTo", Updater.Short(NewVersion));
 
                 Found("Cpu", hw.CpuName, L.T(hw.CpuRunsAtMax ? "normalTo" : "alarmFrom", hw.CpuRunsAtMax ? hw.CpuMax : hw.CpuLimit(100)));
                 Found("Gpu", hw.GpuName, hw.DiscreteGpu ? L.T("alarmFrom", hw.GpuLimit) : L.T("builtIn"));

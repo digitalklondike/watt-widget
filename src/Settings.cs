@@ -30,6 +30,9 @@ namespace WattWidget
         public double ColorOpacity = 1; // strength of the signal colour in the cards; alarms ignore it
         // Alerts
         public bool Notify = true, Banner = true, Sound = true;
+        // New versions
+        public bool Updates = true;      // look for them
+        public string SkipVersion = ""; // the user closed the notice about this one
 
         public int BlocksShown { get { return (ShowPower ? 1 : 0) + (ShowCpu ? 1 : 0) + (ShowGpu ? 1 : 0) + (ShowRam ? 1 : 0); } }
 
@@ -83,6 +86,8 @@ namespace WattWidget
                 s.Notify = Flag(d, "Notify", s.Notify);
                 s.Banner = Flag(d, "Banner", s.Banner);
                 s.Sound = Flag(d, "Sound", s.Sound);
+                s.Updates = Flag(d, "Updates", s.Updates);
+                if (d.ContainsKey("SkipVersion")) s.SkipVersion = d["SkipVersion"];
                 s.Normalize();
             }
             catch (IOException) { }
@@ -105,7 +110,8 @@ namespace WattWidget
                     "ShowCpu=" + ShowCpu, "ShowGpu=" + ShowGpu, "ShowRam=" + ShowRam,
                     "Language=" + Language, "Theme=" + Theme, "Opacity=" + Opacity.ToString(c), "ColorOpacity=" + ColorOpacity.ToString(c),
                     "Blur=" + Blur.ToString(c), "Notify=" + Notify,
-                    "Banner=" + Banner, "Sound=" + Sound
+                    "Banner=" + Banner, "Sound=" + Sound,
+                    "Updates=" + Updates, "SkipVersion=" + SkipVersion
                 });
             }
             catch (IOException) { }
