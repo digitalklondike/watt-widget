@@ -2,15 +2,39 @@
 
 **English** · [Русский](README.ru.md) · [Українська](README.uk.md)
 
-A small Windows widget that shows how many watts your computer draws from the wall, plus processor, graphics card and memory load and temperatures. The cards change colour as things heat up: green, lime, amber, red.
+A small Windows widget that sits on your desktop and shows what your computer is doing: how many watts it draws from the wall, how loaded and hot the processor and graphics card are, and how much memory is in use.
 
-![The widget when calm, busy and overheating](docs/states.png)
+![The widget turns from green to red as the computer heats up, and an alert appears](docs/story.gif)
+
+<sub>Sped up, with example numbers: one frame is one second.</sub>
+
+## What it does
+
+**Colour tells you when to worry.** Green is calm, lime and amber mean it is getting warm, red means danger. You do not have to read the numbers.
+
+**It warns you.** If something overheats or a known power supply reaches its limit, a red banner appears with a short sound and advice on what to do. Each kind of alert can be turned off.
+
+**It sets itself up.** It recognises your processor and graphics card and uses the limits for those models, so there is nothing to configure.
+
+**It looks the way you like.** Dark or light, bright or muted colours, only the cards you need, or one compact line.
+
+![Dark, light and muted looks](docs/looks.png)
+
+**It can be glass.** Make the widget see-through and choose how strongly to blur what is behind it.
+
+![Background blur from 0 to 100 percent](docs/blur.gif)
+
+**It updates from the widget.** When a new version is out, a line appears under the cards. Update with one click or close it.
+
+![Compact view with a notice about a new version](docs/update.png)
 
 ## Install
 
 1. Download **WattWidget.exe** from the [latest release](https://github.com/digitalklondike/watt-widget/releases/latest).
 2. Open it. Windows will probably say "Windows protected your PC", because the file has no paid signature. Click **More info**, then **Run anyway**.
 3. Choose whether it should start with Windows and click **Install**.
+
+<img src="docs/install.png" width="440" alt="Install window">
 
 It installs only for you, without administrator rights. **Run without installing** just starts it.
 
