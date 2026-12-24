@@ -8,7 +8,7 @@ function Wait-For($what, [scriptblock]$ok, $seconds = 20) { $end = (Get-Date).Ad
 # Start-Process -Wait would also wait for the widget that the installer starts
 function Run($file, $arguments) { $p = New-Object Diagnostics.Process; $p.StartInfo.FileName = $file; $p.StartInfo.Arguments = $arguments; $p.StartInfo.UseShellExecute = $false; [void]$p.Start(); if (-not $p.WaitForExit(30000)) { $p.Kill(); Check "finishes in time: $arguments" $false } }
 function Copies { @(Get-Process WattWidget -ErrorAction SilentlyContinue) }
-function Run-Value { (Get-ItemProperty "$cv\Run").WattWidget }
+function Run-Value { (Get-ItemProperty "$cv\Run" -ErrorAction SilentlyContinue).WattWidget }
 function Shot($name) {
   $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($p)
   try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $p.Save("$PSScriptRoot\$name.png") } catch { "no screenshot: $_" }

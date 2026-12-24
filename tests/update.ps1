@@ -27,7 +27,7 @@ $end = (Get-Date).AddSeconds(45); while ((Installed) -ne "$latest" -and (Get-Dat
 Check "a click brings $latest, installed now: $(Installed)" ((Installed) -eq "$latest")
 Start-Sleep 5; Shot 'update-2-after'
 $run = @(Get-Process WattWidget -ErrorAction SilentlyContinue); Check 'the new version is running, once, from its folder' ($run.Count -eq 1 -and $run[0].Path -eq "$dir\WattWidget.exe")
-$ini = Get-Content "$dir\settings.ini"; Check 'settings are kept, autostart is still off' ($ini -contains 'ColorOpacity=0.4' -and $ini -contains 'Language=en' -and -not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).WattWidget)
+$ini = Get-Content "$dir\settings.ini"; Check 'settings are kept, autostart is still off' ($ini -contains 'ColorOpacity=0.4' -and $ini -contains 'Language=en' -and -not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue).WattWidget)
 Check 'the downloaded file is cleaned up' (-not (Test-Path "$env:TEMP\WattWidgetUpdate.exe"))
 if (Test-Path "$dir\error.txt") { Get-Content "$dir\error.txt" }
 Finish
