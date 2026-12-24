@@ -45,3 +45,7 @@ jobs:
         run: |
           { cat docs/release.md; echo; echo "SHA-256: \`$(sha256sum out/WattWidget.exe | cut -d' ' -f1)\`"; } > notes.md
           gh release create "$GITHUB_REF_NAME" out/WattWidget.exe --title "Watt Widget ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+
+  update:
+    needs: release
+    uses: ./.github/workflows/update.yml
