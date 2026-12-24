@@ -1,0 +1,20 @@
+name: Something is wrong
+description: Wrong numbers, a missing sensor, a crash
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: details
+    attributes:
+      label: Details of your computer
+      description: In the widget's settings click "Copy details for a bug report" and paste here. It holds only the parts and their readings.
+      render: text
+  - type: textarea
+    id: error
+    attributes:
+      label: Error log, if there is one
+      description: The file %LOCALAPPDATA%\WattWidget\error.txt. It may contain your Windows user name in file paths, so look through it first.
+      render: text

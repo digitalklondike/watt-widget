@@ -1,0 +1,84 @@
+# Limits, sensors and estimates for many kinds of hardware, with made-up data. Works on any computer.
+param([string]$Exe = "$PSScriptRoot\..\WattWidget.exe")
+. "$PSScriptRoot\common.ps1" $Exe
+
+# --- processors and graphics cards
+function Cpu($n, $id, $lap) { $h = New-Object WattWidget.Hardware; $h.Laptop = [bool]$lap; $h.SetCpu($n, $id); $h }
+$i = 'Intel64 Family 6 Model 183 Stepping 1'
+# name, id, laptop, clean name, limit under load, limit at light load
+$list = @(
+ @('13th Gen Intel(R) Core(TM) i5-13600K', $i, 0, 'Core i5-13600K', 95, 95), @('Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz', 'Intel64 Family 6 Model 158 Stepping 10', 0, 'Core i7-8700K', 95, 95),
+ @('14th Gen Intel(R) Core(TM) i9-14900K', $i, 0, 'Core i9-14900K', 101, 95), @('Intel(R) Core(TM) Ultra 7 265K', 'Intel64 Family 6 Model 198 Stepping 2', 0, 'Core Ultra 7 265K', 100, 100),
+ @('Intel(R) Core(TM) i7-12700H', 'Intel64 Family 6 Model 154 Stepping 3', 1, 'Core i7-12700H', 101, 95), @('Intel(R) Core(TM) Ultra 7 155H', 'Intel64 Family 6 Model 170 Stepping 4', 1, 'Core Ultra 7 155H', 111, 105),
+ @('AMD Ryzen 5 3600 6-Core Processor              ', 'AMD64 Family 23 Model 113 Stepping 0', 0, 'Ryzen 5 3600', 90, 90), @('AMD Ryzen 7 5800X 8-Core Processor', 'AMD64 Family 25 Model 33 Stepping 0', 0, 'Ryzen 7 5800X', 91, 85),
+ @('AMD Ryzen 5 5600X 6-Core Processor', 'AMD64 Family 25 Model 33 Stepping 0', 0, 'Ryzen 5 5600X', 96, 90), @('AMD Ryzen 7 5800X3D 8-Core Processor', 'AMD64 Family 25 Model 33 Stepping 2', 0, 'Ryzen 7 5800X3D', 91, 85),
+ @('AMD Ryzen 9 7950X 16-Core Processor', 'AMD64 Family 25 Model 97 Stepping 2', 0, 'Ryzen 9 7950X', 96, 90), @('AMD Ryzen 7 7800X3D 8-Core Processor', 'AMD64 Family 25 Model 97 Stepping 2', 0, 'Ryzen 7 7800X3D', 90, 84),
+ @('AMD Ryzen 7 9800X3D 8-Core Processor', 'AMD64 Family 26 Model 68 Stepping 0', 0, 'Ryzen 7 9800X3D', 96, 90), @('AMD Ryzen 7 7840HS w/ Radeon 780M Graphics', 'AMD64 Family 25 Model 116 Stepping 1', 1, 'Ryzen 7 7840HS', 106, 100),
+ @('', '', 0, '', 95, 95))
+foreach ($p in $list) { $h = Cpu $p[0] $p[1] $p[2]; Check "$($p[3]): alarm at $($h.CpuLimit(100)) under load, $($h.CpuLimit(10)) idle" ($h.CpuName -eq $p[3] -and $h.CpuLimit(100) -eq $p[4] -and $h.CpuLimit(10) -eq $p[5]) }
+# a Ryzen 7000 at its normal 95 under load stays quiet, the same 95 at idle is an alarm
+foreach ($load in 100, 10) { $h = Cpu $list[10][0] $list[10][1]; $a = New-Object WattWidget.Alerts; $cfg = New-Object WattWidget.Settings
+  foreach ($k in 1..10) { $s = New-Object WattWidget.Sample; $s.CpuTemp = 95; $s.CpuLoad = $load; $s.CpuLimit = $h.CpuLimit($load); $a.Apply($s, $cfg) }; Check "7950X at 95 deg, load ${load}%: $($s.Cpu)" ("$($s.Cpu)" -eq $(if ($load -eq 100) { 'Warning' } else { 'Critical' })) }
+foreach ($p in @('NVIDIA GeForce RTX 4070', 12, $true), @('AMD Radeon RX 7800 XT', 16, $true), @('AMD Radeon(TM) Graphics', 4, $false), @('Intel(R) UHD Graphics 770', 0.125, $false), @('Intel(R) Arc(TM) A770 Graphics', 16, $true)) { Check "$($p[0]): discrete $($p[2])" ([WattWidget.GraphicsAdapter]::IsDiscrete($p[0], [long]($p[1] * 1GB)) -eq $p[2]) }
+# --- Core Temp and HWiNFO, with memory laid out as their documents say
+function Map($name, $size, $fill) { $m = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew($name, $size); $v = $m.CreateViewAccessor(); & $fill $v; $v.Flush(); $m }
+$ct = Map 'WattTestCT' 4740 { param($v) $v.Write(1024, [uint32]95); $v.Write(1536, [uint32]4); $v.Write(1540, [uint32]1); foreach ($k in 0..3) { $v.Write(1544 + $k * 4, [single](60 + $k)) }; $v.Write(2687, [byte]1); $v.Write(2688, [uint32]2); $v.Write(3204, [single]88) }
+$s = New-Object WattWidget.Sample; $h = New-Object WattWidget.Hardware; [WattWidget.CoreTemp]::Read($s, $h, 'WattTestCT'); Check "Core Temp: $($s.CpuTemp) deg, $($s.CpuWatts) W, limit $($h.CpuMax)" ($s.CpuTemp -eq 63 -and $s.CpuWatts -eq 88 -and $h.CpuMax -eq 95)
+$hm = Map 'WattTestHW' 4096 { param($v) $v.Write(0, [uint32]0x53695748); $v.Write(32, [uint32]100); $v.Write(36, [uint32]316); $v.Write(40, [uint32]3)
+  $n = 0; foreach ($e in @(1, 'Core 0', 50.0), @(1, 'CPU (Tctl/Tdie)', 71.5), @(5, 'CPU Package Power', 104.0)) { $at = 100 + 316 * $n++; $v.Write($at, [uint32]$e[0]); $b = [Text.Encoding]::ASCII.GetBytes($e[1]); $v.WriteArray($at + 12, $b, 0, $b.Length); $v.Write($at + 284, [double]$e[2]) } }
+$s = New-Object WattWidget.Sample; [WattWidget.HwInfo]::Read($s, 'WattTestHW'); Check "HWiNFO: $($s.CpuTemp) deg, $($s.CpuWatts) W" ($s.CpuTemp -eq 71.5 -and $s.CpuWatts -eq 104)
+$s = New-Object WattWidget.Sample; [WattWidget.HwInfo]::Read($s, [WattWidget.HwInfo]::MapName); [WattWidget.CoreTemp]::Read($s, $h, 'nothing'); Check 'programs not running: no value, no error' ([double]::IsNaN($s.CpuTemp))
+# --- AMD
+$adl = $asm.GetType('WattWidget.Adl'); $d = [byte[]]::new(2052); foreach ($p in @(8, 64), @(19, 97), @(23, 210), @(73, 255)) { [BitConverter]::GetBytes([int]1).CopyTo($d, 4 + $p[0] * 8); [BitConverter]::GetBytes([int]$p[1]).CopyTo($d, 8 + $p[0] * 8) }
+$o = [object[]]@($d.PSObject.BaseObject, 0.0, 0.0, 0.0); [void]$adl.GetMethod('Parse').Invoke($null, $o); Check "Radeon answer: $($o[1])%, $($o[2]) deg, $($o[3]) W" ($o[1] -eq 97 -and $o[2] -eq 64 -and $o[3] -eq 255)
+$o = [object[]]@('Radeon RX 7800 XT', 0.0, 0.0, 0.0); [void]$adl.GetMethod('Read').Invoke([Activator]::CreateInstance($adl), $o); Check 'no AMD driver: no crash' ([double]::IsNaN($o[1]))
+# --- no power sensors, laptop, battery
+$cfg = New-Object WattWidget.Settings
+function Total($set) { $s = New-Object WattWidget.Sample; $s.CpuLoad = 50; $s.GpuLoad = 50; foreach ($k in $set.Keys) { $s.$k = $set[$k] }; [WattWidget.PowerModel]::Apply($s, $cfg); $s }
+$a = Total @{}; Check "no watt sensors: about $([int]$a.WallWatts) W, marked as rough" ($a.Rough -and $a.WallWatts -gt 150 -and $a.WallWatts -lt 400)
+$a = Total @{CpuWatts = 60; DiscreteGpu = $false }; Check "built-in graphics: $([int]$a.WallWatts) W" (-not $a.Rough -and $a.WallWatts -gt 110 -and $a.WallWatts -lt 160)
+$a = Total @{CpuWatts = 20; DiscreteGpu = $false; Laptop = $true }; Check "laptop on mains: $([int]$a.WallWatts) W, no PSU load" ($a.WallWatts -gt 30 -and $a.WallWatts -lt 50 -and [double]::IsNaN($a.PsuLoad))
+$a = Total @{BatteryWatts = 14.2; Laptop = $true }; Check 'laptop on battery: measured' ($a.WallWatts -eq 14.2)
+
+# --- power supply
+$D = [WattWidget.PsuDetector]
+$c = New-Object WattWidget.Settings; $c.PsuSource = 'Saved'; $D::Detect($c, 220, $false, "USB\VID_1B1C&PID_1C07\1234`0USB\VID_046D&PID_C52B\1")
+Check "a digital unit wins: $($c.PsuModel) $($c.PsuWatts) $($c.PsuGrade)" ($c.PsuSource -eq 'Usb' -and $c.PsuWatts -eq 1000 -and $c.PsuGrade -eq 'Platinum')
+$c = New-Object WattWidget.Settings; $c.PsuSource = 'Saved'; $D::Detect($c, 220, $false, ''); Check 'saved value survives' ($c.PsuWatts -eq 750 -and $c.PsuGrade -eq 'Gold' -and $c.PsuSource -eq 'Saved')
+foreach ($p in @(115, $false, 0, 550), @(220, $false, 0, 650), @(320, $false, 0, 850), @(450, $true, 0, 1200), @([double]::NaN, $false, 0, 650), @(5000, $true, 0, 1600), @(220, $false, 620, 750)) { $g = $D::Estimate($p[0], $p[1], $p[2]); Check "card $($p[0]) W, strong CPU $($p[1]), proven $($p[2]) -> $g W" ($g -eq $p[3]) }
+# guessed rating: amber at most, no alarm; known rating: alarm
+foreach ($src in 'Estimate', 'Saved') { $c = New-Object WattWidget.Settings; $c.PsuSource = $src; $a = New-Object WattWidget.Alerts
+  foreach ($i in 1..10) { $s = New-Object WattWidget.Sample; $s.PsuLoad = 0.97; $a.Apply($s, $c) }
+  "$src : $($s.Psu), stress $([WattWidget.Stress]::Psu($s, $c))"; Check "$src rating" ($(if ($src -eq 'Saved') { $s.Psu -eq 'Critical' } else { $s.Psu -eq 'Warning' })) }
+
+# --- this very computer, whatever it is: no error, and at least load and memory
+$r = New-Object WattWidget.SensorReader; [void]$r.Read(); Start-Sleep -Milliseconds 1100; $x = $r.Read(); [WattWidget.PowerModel]::Apply($x, $cfg)
+Check "this computer: $($r.Hardware.CpuName) | $($r.Hardware.GpuName) | load $([int]$x.CpuLoad)% | RAM $([int]$x.RamTotalGb) GB | $([int]$x.WallWatts) W" ($r.Hardware.CpuName -ne '' -and $x.CpuLoad -ge 0 -and $x.RamTotalGb -gt 0 -and $x.WallWatts -gt 0)
+
+# --- installing and starting with Windows, in a folder and a registry key of its own
+$s = New-Object WattWidget.Setup; $s.Folder = Join-Path ([IO.Path]::GetTempPath()) "WattWidgetTest $PID"; $s.StartMenu = Join-Path $s.Folder 'menu'; $s.Root = "Software\WattWidgetTest$PID"
+$reg = "HKCU:\$($s.Root)"; $approved = "$reg\Explorer\StartupApproved\Run"
+try {
+  Check 'nothing there: not installed, no autostart' (-not $s.Installed -and -not $s.Autostart)
+  $s.Autostart = $true
+  Check 'switching autostart on also installs' ($s.Installed -and $s.Autostart -and (Get-ItemProperty "$reg\Run").WattWidget -eq "`"$($s.Exe)`"")
+  Check 'the installed file is the same and not marked as downloaded' ((Get-FileHash $s.Exe).Hash -eq (Get-FileHash $Exe).Hash -and -not (Get-Item $s.Exe -Stream Zone.Identifier -ErrorAction SilentlyContinue))
+  Check 'the same build is not an update' (-not $s.IsUpdate)
+  $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $s.StartMenu 'Watt Widget.lnk')); Check 'start menu shortcut' ($link.TargetPath -eq $s.Exe)
+  $u = Get-ItemProperty "$reg\Uninstall\WattWidget"; Check "list of apps: $($u.DisplayName) $($u.DisplayVersion), $($u.EstimatedSize) KB" ($u.UninstallString -eq "`"$($s.Exe)`" --uninstall")
+  [void](New-Item $approved -Force); Set-ItemProperty $approved WattWidget ([byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8))
+  Check 'switched off in Task Manager: shown as off' (-not $s.Autostart)
+  $s.Autostart = $true; Check 'switched on here again: really on' ($s.Autostart -and $null -eq (Get-ItemProperty $approved).WattWidget)
+  Set-ItemProperty $approved WattWidget ([byte[]](2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)); Check 'switched on in Task Manager: shown as on' $s.Autostart
+  $s.Autostart = $false; Check 'switched off here' (-not $s.Autostart -and $s.Installed)
+  [IO.File]::WriteAllText($s.Exe, 'an old broken file'); Check 'another file there: this one is an update' $s.IsUpdate
+  $s.Autostart = $true; Set-Content (Join-Path $s.Folder 'settings.ini') 'Left=1'; $s.Uninstall()
+  Check 'removed: registry, shortcut, settings' (-not (Test-Path "$reg\Uninstall\WattWidget") -and -not $s.Autostart -and -not (Test-Path (Join-Path $s.Folder 'settings.ini')) -and -not (Test-Path (Join-Path $s.StartMenu 'Watt Widget.lnk')))
+  Remove-Item $s.StartMenu; $s.FinishRemoval(); $n = 0; while ((Test-Path $s.Folder) -and $n++ -lt 40) { Start-Sleep -Milliseconds 250 }
+  Check 'the file and the folder are gone' (-not (Test-Path $s.Folder))
+} finally { Remove-Item $reg -Recurse -Force -ErrorAction SilentlyContinue }
+
+# --- languages: every text in all three
+foreach ($l in [WattWidget.L]::Codes) { [WattWidget.L]::Use($l); $empty = @([WattWidget.L]::Keys | Where-Object { -not [WattWidget.L]::T($_) }); Check "texts in $l" ($empty.Count -eq 0) }
+Check "language of this Windows: $([WattWidget.L]::OfWindows())" ([WattWidget.L]::Codes -contains [WattWidget.L]::OfWindows())
+Finish

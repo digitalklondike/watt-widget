@@ -1,0 +1,39 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="{DynamicResource Body}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" CornerRadius="32" Padding="8" Width="680"
+  TextElement.FontFamily="Suisse Int'l, Segoe UI Variable Text, Segoe UI" TextElement.FontSize="13">
+  <Border.Resources><!--Styles--></Border.Resources>
+
+  <StackPanel>
+    <DockPanel x:Name="TitleBar" Background="Transparent" Height="52">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="{DynamicResource Card}" Width="32" Height="32" Margin="0,0,8,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Content="&#xE711;" AutomationProperties.Name="{DynamicResource sClose}"/>
+      <TextBlock Text="{DynamicResource mSettings}" FontSize="22" FontWeight="Light" VerticalAlignment="Center" Margin="20,0" Foreground="{DynamicResource Ink}"/>
+    </DockPanel>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="24" Padding="20,17,20,14" Margin="0,0,0,8"><StackPanel><TextBlock Text="{DynamicResource sShow}" FontSize="17" Foreground="{DynamicResource Ink}" Margin="0,0,0,10"/><CheckBox x:Name="ShowPower" Style="{StaticResource Switch}" Content="{DynamicResource sWall}"/><CheckBox x:Name="ShowChart" Style="{StaticResource Switch}" Content="{DynamicResource sChart}"/><CheckBox x:Name="ShowPsu" Style="{StaticResource Switch}" Content="{DynamicResource sPsu}"/><CheckBox x:Name="ShowCpu" Style="{StaticResource Switch}" Content="{DynamicResource sCpu}"/><CheckBox x:Name="ShowGpu" Style="{StaticResource Switch}" Content="{DynamicResource sGpu}"/><CheckBox x:Name="ShowRam" Style="{StaticResource Switch}" Content="{DynamicResource sRam}"/></StackPanel></Border>
+        <Border Background="{DynamicResource Card}" CornerRadius="24" Padding="20,17,20,14" Margin="0"><StackPanel><TextBlock Text="{DynamicResource sAlerts}" FontSize="17" Foreground="{DynamicResource Ink}" Margin="0,0,0,10"/><CheckBox x:Name="Banner" Style="{StaticResource Switch}" Content="{DynamicResource sBanner}"/><CheckBox x:Name="Notify" Style="{StaticResource Switch}" Content="{DynamicResource sNotify}"/><CheckBox x:Name="Sound" Style="{StaticResource Switch}" Content="{DynamicResource sSound}"/><Button x:Name="PreviewButton" Style="{StaticResource Pill}" Height="34" Margin="0,10,0,4" Content="{DynamicResource sPreview}"/></StackPanel></Border>
+      </DockPanel>
+      <DockPanel Grid.Column="2">
+        <Border Background="{DynamicResource Card}" CornerRadius="24" Padding="20,17,20,14"><StackPanel><TextBlock Text="{DynamicResource sLook}" FontSize="17" Foreground="{DynamicResource Ink}" Margin="0,0,0,10"/><TextBlock Text="{DynamicResource sLanguage}" FontSize="12" Foreground="{DynamicResource Soft}" Margin="0,0,0,6"/><Border Background="{DynamicResource Well}" CornerRadius="13" Padding="3" Margin="0,0,0,12"><UniformGrid Rows="1"><RadioButton x:Name="Lang_ru" GroupName="Lang" Style="{StaticResource Segment}" Content="Русский"/><RadioButton x:Name="Lang_en" GroupName="Lang" Style="{StaticResource Segment}" Content="English"/><RadioButton x:Name="Lang_uk" GroupName="Lang" Style="{StaticResource Segment}" Content="Українська"/></UniformGrid></Border><TextBlock Text="{DynamicResource sTheme}" FontSize="12" Foreground="{DynamicResource Soft}" Margin="0,0,0,6"/><Border Background="{DynamicResource Well}" CornerRadius="13" Padding="3" Margin="0,0,0,12"><UniformGrid Rows="1"><RadioButton x:Name="Theme_Dark" GroupName="Theme" Style="{StaticResource Segment}" Content="{DynamicResource sDark}"/><RadioButton x:Name="Theme_Light" GroupName="Theme" Style="{StaticResource Segment}" Content="{DynamicResource sLight}"/><RadioButton x:Name="Theme_Auto" GroupName="Theme" Style="{StaticResource Segment}" Content="{DynamicResource sAuto}"/></UniformGrid></Border><DockPanel><TextBlock x:Name="OpacityValue" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Ink}"/><TextBlock Text="{DynamicResource sOpacity}" FontSize="12" Foreground="{DynamicResource Soft}" Margin="0,0,0,6"/></DockPanel><Slider x:Name="OpacitySlider" Style="{StaticResource Range}" Minimum="30" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Margin="0,-4,0,6"/><DockPanel><TextBlock x:Name="BlurValue" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Ink}"/><TextBlock Text="{DynamicResource sBlur}" FontSize="12" Foreground="{DynamicResource Soft}" Margin="0,0,0,6"/></DockPanel><Slider x:Name="BlurSlider" Style="{StaticResource Range}" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Margin="0,-4,0,6"/><DockPanel><TextBlock x:Name="ColorValue" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Ink}"/><TextBlock Text="{DynamicResource sColor}" FontSize="12" Foreground="{DynamicResource Soft}" Margin="0,0,0,6"/></DockPanel><Slider x:Name="ColorSlider" Style="{StaticResource Range}" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True" Margin="0,-4,0,6"/><CheckBox x:Name="Pinned" Style="{StaticResource Switch}" Content="{DynamicResource mPin}"/><CheckBox x:Name="Compact" Style="{StaticResource Switch}" Content="{DynamicResource mCompact}"/><CheckBox x:Name="ClickThrough" Style="{StaticResource Switch}" Content="{DynamicResource mThrough}"/><CheckBox x:Name="AutoStart" Style="{StaticResource Switch}" Content="{DynamicResource mAuto}"/></StackPanel></Border>
+      </DockPanel>
+    </Grid>
+    <!-- Found out by the program, nothing to set -->
+    <Border Background="{DynamicResource Card}" CornerRadius="24" Padding="20,17,20,16" Margin="0,8,0,0">
+      <StackPanel>
+        <TextBlock Text="{DynamicResource sComputer}" FontSize="17" Foreground="{DynamicResource Ink}" Margin="0,0,0,8"/>
+        <DockPanel x:Name="CpuRow" Height="28"><TextBlock x:Name="CpuValue" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource Soft}"/><TextBlock x:Name="CpuName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}"/></DockPanel>
+        <DockPanel x:Name="GpuRow" Height="28"><TextBlock x:Name="GpuValue" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource Soft}"/><TextBlock x:Name="GpuName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}"/></DockPanel>
+        <DockPanel x:Name="PsuRow" Height="28"><TextBlock x:Name="PsuValue" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource Soft}"/><TextBlock x:Name="PsuName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}"/></DockPanel>
+        <TextBlock x:Name="FoundNote" FontSize="12" LineHeight="16" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Soft}"/>
+      </StackPanel>
+    </Border>
+    <DockPanel Margin="20,10,12,4">
+      <TextBlock x:Name="VersionText" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Soft}"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="ReportButton" Style="{StaticResource Pill}" Background="{DynamicResource Card}" Height="30" Padding="14,0" FontSize="12" Margin="0,0,8,0"/>
+        <Button x:Name="SiteButton" Style="{StaticResource Pill}" Background="{DynamicResource Card}" Height="30" Padding="14,0" FontSize="12" Content="{DynamicResource sUpdates}"/>
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Border>

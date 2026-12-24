@@ -1,0 +1,4 @@
+WattWidget.exe
+/tests/*.png
+# local caches
+/graft/
