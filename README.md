@@ -4,9 +4,9 @@
 
 A small Windows widget that sits on your desktop and shows what your computer is doing: how many watts it draws from the wall, how loaded and hot the processor and graphics card are, and how much memory is in use.
 
-![The widget turns from green to red as the computer heats up, and an alert appears](docs/story.gif)
+![Showreel: watts from the wall, the widget turns from green to red as the computer heats up, an alert appears, then light, muted and compact looks](docs/reel.webp)
 
-<sub>Sped up, with example numbers: one frame is one second.</sub>
+<sub>The pictures come from the widget itself, with example numbers.</sub>
 
 ## What it does
 
