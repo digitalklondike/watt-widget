@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="124" height="36" viewBox="0 0 124 36" role="img" aria-label="LinkedIn">
-  <rect width="124" height="36" rx="18" fill="#0A66C2"/>
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.62" gradientTransform="translate(0 -0.1) scale(1 1.2)">
+      <stop offset="0.45" stop-color="#0A0F16"/>
+      <stop offset="0.86" stop-color="#0A66C2"/>
+      <stop offset="1" stop-color="#3D94EE"/>
+    </radialGradient>
+  </defs>
+  <rect width="124" height="36" rx="18" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="123" height="35" rx="17.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.16"/>
   <g fill="#FFFFFF">
     <circle cx="21" cy="12.2" r="1.9"/>
     <rect x="19.4" y="15.4" width="3.2" height="9.6" rx="0.4"/>
