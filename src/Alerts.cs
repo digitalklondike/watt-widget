@@ -32,7 +32,7 @@ namespace WattWidget
     public class Alerts
     {
         public const int TempWarnBelow = 7, PsuWarnBelow = 10; // degrees and percent before the limit
-        public const int PsuLimit = 90; // percent of the rating; the load is calculated, so keep a margin
+        public const int PsuLimit = 80; // percent of the rating for processor and graphics alone; the rest has no sensors, so keep a margin
         public const int BlameFrom = 15; // percent: below this no single program is the cause
         public const int RamWarn = 90, RamLimit = 96;
         static readonly TimeSpan Quiet = TimeSpan.FromMinutes(10); // do not repeat the same notification sooner

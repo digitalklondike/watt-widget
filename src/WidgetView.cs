@@ -87,9 +87,9 @@ namespace WattWidget
             Ease(ref gpuStress, Stress.Gpu(s));
             Ease(ref psuStress, Stress.Psu(s, cfg));
             Ease(ref ramStress, Stress.Ram(s));
-            if (!double.IsNaN(s.WallWatts))
+            if (!double.IsNaN(s.Watts))
             {
-                history.Add(s.WallWatts);
+                history.Add(s.Watts);
                 if (history.Count > HistorySize) history.RemoveAt(0);
             }
             InvalidateVisual();
@@ -313,9 +313,14 @@ namespace WattWidget
             DrawCard(dc, powerCard, r, psuStress, alarm);
 
             double x = r.X + 18, right = r.Right - 18;
-            string label = alarm ? L.T("psuFull") : now.Psu == Level.Warning ? L.T("psuHigh") : L.T(!double.IsNaN(now.BatteryWatts) ? "battery" : now.Rough ? "wallRough" : "wall");
-            dc.DrawText(Text(label, Regular, 12.5, ink.Soft), new Point(x, r.Y + 17));
-            DrawValue(dc, Number(now.WallWatts), L.T("w"), 68, 22, x - 3, r.Y + 98, ink.Ink, ink.Soft);
+            bool title = now.Psu == Level.Normal; // otherwise the warning takes the place of the title
+            dc.DrawText(Text(L.T(title ? now.WattsOf : alarm ? "psuFull" : "psuHigh"), Regular, 12.5, ink.Soft), new Point(x, r.Y + 17));
+            if (!title && !IsMouseOver) // the buttons take this place
+            {
+                FormattedText of = Text(now.WattsOf == "wBoth" ? "CPU + GPU" : L.T(now.WattsOf), Regular, 12, ink.Soft);
+                dc.DrawText(of, new Point(right - of.Width, r.Y + 17.5));
+            }
+            DrawValue(dc, Number(now.Watts), L.T("w"), 68, 22, x - 3, r.Y + 98, ink.Ink, ink.Soft);
             if (cfg.ShowChart) DrawHistory(dc, new Rect(x, r.Y + 110, right - x, 28), ink.Ink);
             if (!cfg.PsuLine) return;
             if (!cfg.PsuKnown)
@@ -450,7 +455,7 @@ namespace WattWidget
             {
                 Inks ink = Capsule(dc, x - 6, WallItemW - 8, now.Psu);
                 dc.DrawEllipse(now.Psu == Level.Critical ? ink.Ink : new SolidColorBrush(theme.ToneFor(psuStress).Accent), null, new Point(x + 10, 28), 4, 4);
-                DrawValue(dc, Number(now.WallWatts), L.T("w"), 24, 12, x + 23, y, ink.Ink, ink.Dim);
+                DrawValue(dc, Number(now.Watts), L.T("w"), 24, 12, x + 23, y, ink.Ink, ink.Dim);
                 x += WallItemW;
             }
             if (cfg.ShowCpu) { CompactChip(dc, x, y, "CPU", now.CpuLoad, now.CpuTemp, now.Cpu, cpuStress); x += ChipItemW; }

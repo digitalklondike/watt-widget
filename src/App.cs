@@ -13,7 +13,7 @@ using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("Watt Widget")]
 [assembly: AssemblyProduct("Watt Widget")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace WattWidget
@@ -244,7 +244,7 @@ namespace WattWidget
                 bool critical = s.Cpu == Level.Critical || s.Gpu == Level.Critical || s.Psu == Level.Critical || s.Ram == Level.Critical;
                 win.SetGlass(critical ? 1 : cfg.Opacity, cfg.Blur); // an alarm must not be half invisible
                 tray.Icon = critical ? alarmIcon : calmIcon;
-                string tip = L.T("tip") + " ≈ " + WidgetView.Number(s.WallWatts) + " " + L.T("w") + "\n"
+                string tip = L.T(s.WattsOf) + ": " + WidgetView.Number(s.Watts) + " " + L.T("w") + "\n"
                     + "CPU " + WidgetView.Number(s.CpuLoad) + "%  " + WidgetView.Temp(s.CpuTemp) + "\n"
                     + "GPU " + WidgetView.Number(s.GpuLoad) + "%  " + WidgetView.Temp(s.GpuTemp);
                 tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip; // Windows limit

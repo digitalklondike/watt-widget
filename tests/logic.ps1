@@ -35,16 +35,20 @@ $o = [object[]]@('Radeon RX 7800 XT', 0.0, 0.0, 0.0); [void]$adl.GetMethod('Read
 # --- no power sensors, laptop, battery
 $cfg = New-Object WattWidget.Settings
 function Total($set, $with = $cfg) { $s = New-Object WattWidget.Sample; $s.CpuLoad = 50; $s.GpuLoad = 50; foreach ($k in $set.Keys) { $s.$k = $set[$k] }; [WattWidget.PowerModel]::Apply($s, $with); $s }
-$a = Total @{}; Check "no watt sensors: about $([int]$a.WallWatts) W, marked as rough" ($a.Rough -and $a.WallWatts -gt 150 -and $a.WallWatts -lt 400)
-$a = Total @{CpuWatts = 60; DiscreteGpu = $false }; Check "built-in graphics: $([int]$a.WallWatts) W" (-not $a.Rough -and $a.WallWatts -gt 110 -and $a.WallWatts -lt 160)
-$a = Total @{CpuWatts = 20; DiscreteGpu = $false; Laptop = $true }; Check "laptop on mains: $([int]$a.WallWatts) W, no PSU load" ($a.WallWatts -gt 30 -and $a.WallWatts -lt 50 -and [double]::IsNaN($a.PsuLoad))
-$a = Total @{BatteryWatts = 14.2; Laptop = $true }; Check 'laptop on battery: measured' ($a.WallWatts -eq 14.2)
+# only what is measured: nothing is added for parts without sensors
+$a = Total @{ }; Check "no watt sensors: no watts, $($a.WattsOf)" ([double]::IsNaN($a.Watts) -and [double]::IsNaN($a.PsuLoad) -and $a.WattsOf -eq 'wNone')
+$a = Total @{CpuWatts = 60; GpuWatts = 48 }; Check "both: $($a.Watts) W, $($a.WattsOf)" ($a.Watts -eq 108 -and $a.WattsOf -eq 'wBoth')
+$a = Total @{GpuWatts = 48 }; Check "graphics only: $($a.Watts) W, $($a.WattsOf)" ($a.Watts -eq 48 -and $a.WattsOf -eq 'wGpu')
+$a = Total @{CpuWatts = 60 }; Check "processor only: $($a.Watts) W, $($a.WattsOf)" ($a.Watts -eq 60 -and $a.WattsOf -eq 'wCpu')
+$a = Total @{CpuWatts = 60; GpuWatts = 5; DiscreteGpu = $false }; Check "built-in graphics are not counted twice: $($a.Watts) W, $($a.WattsOf)" ($a.Watts -eq 60 -and $a.WattsOf -eq 'cpu')
+$a = Total @{CpuWatts = 20; DiscreteGpu = $false; Laptop = $true }; Check "laptop on mains: $($a.Watts) W, no PSU load" ($a.Watts -eq 20 -and [double]::IsNaN($a.PsuLoad))
+$a = Total @{BatteryWatts = 14.2; Laptop = $true }; Check 'laptop on battery: measured' ($a.Watts -eq 14.2 -and $a.WattsOf -eq 'battery')
 
 # --- power supply
 $D = [WattWidget.PsuDetector]; $none = New-Object byte[] 0
 function Psu($source, $watts) { $c = New-Object WattWidget.Settings; $c.PsuSource = $source; if ($watts) { $c.PsuWatts = $watts }; $c }
 $c = Psu 'Saved' 850; $D::Detect($c, "USB\VID_1B1C&PID_1C07\1234`0USB\VID_046D&PID_C52B\1", $none)
-Check "a digital unit wins: $($c.PsuModel) $($c.PsuWatts) $($c.PsuGrade)" ($c.PsuSource -eq 'Usb' -and $c.PsuWatts -eq 1000 -and $c.PsuGrade -eq 'Platinum')
+Check "a digital unit wins: $($c.PsuModel) $($c.PsuWatts)" ($c.PsuSource -eq 'Usb' -and $c.PsuWatts -eq 1000)
 $c = Psu 'Usb' 1000; $D::Detect($c, '', $none); Check 'the digital unit is gone: unknown again' (-not $c.PsuKnown)
 # the board's description: a processor record, the power supply records, the end
 function Board($units) {
@@ -65,11 +69,11 @@ $c = Psu ''; $D::Choose($c, 1000); Check 'picked by hand: 1000 W' ($c.PsuKnown -
 # unknown rating: watts, but no percent and no alarm; known rating: percent and alarm
 foreach ($src in '', 'Saved') { $c = Psu $src; $a = New-Object WattWidget.Alerts
   foreach ($i in 1..10) { $s = Total @{CpuWatts = 250; GpuWatts = 420; CpuTemp = 60; GpuTemp = 60; CpuLoad = 100; GpuLoad = 100 } $c; $a.Apply($s, $c) }
-  Check "rating '$src': $([int]$s.WallWatts) W, load $($s.PsuLoad), $($s.Psu), stress $([WattWidget.Stress]::Psu($s, $c))" ($(if ($src) { $s.Psu -eq 'Critical' -and $s.PsuLoad -gt 0.9 } else { $s.Psu -eq 'Normal' -and [double]::IsNaN($s.PsuLoad) -and $s.WallWatts -gt 700 -and [WattWidget.Stress]::Psu($s, $c) -lt 0.75 })) }
+  Check "rating '$src': $([int]$s.Watts) W, load $($s.PsuLoad), $($s.Psu), stress $([WattWidget.Stress]::Psu($s, $c))" ($(if ($src) { $s.Psu -eq 'Critical' -and $s.PsuLoad -gt 0.89 } else { $s.Psu -eq 'Normal' -and [double]::IsNaN($s.PsuLoad) -and $s.Watts -eq 670 -and [WattWidget.Stress]::Psu($s, $c) -lt 0.75 })) }
 
 # --- this very computer, whatever it is: no error, and at least load and memory
 $r = New-Object WattWidget.SensorReader; [void]$r.Read(); Start-Sleep -Milliseconds 1100; $x = $r.Read(); [WattWidget.PowerModel]::Apply($x, $cfg)
-Check "this computer: $($r.Hardware.CpuName) | $($r.Hardware.GpuName) | load $([int]$x.CpuLoad)% | RAM $([int]$x.RamTotalGb) GB | $([int]$x.WallWatts) W" ($r.Hardware.CpuName -ne '' -and $x.CpuLoad -ge 0 -and $x.RamTotalGb -gt 0 -and $x.WallWatts -gt 0)
+Check "this computer: $($r.Hardware.CpuName) | $($r.Hardware.GpuName) | load $([int]$x.CpuLoad)% | RAM $([int]$x.RamTotalGb) GB | $($x.Watts) W, $($x.WattsOf)" ($r.Hardware.CpuName -ne '' -and $x.CpuLoad -ge 0 -and $x.RamTotalGb -gt 0)
 
 # --- installing and starting with Windows, in a folder and a registry key of its own
 $s = New-Object WattWidget.Setup; $s.Folder = Join-Path ([IO.Path]::GetTempPath()) "WattWidgetTest $PID"; $s.StartMenu = Join-Path $s.Folder 'menu'; $s.Root = "Software\WattWidgetTest$PID"

@@ -20,7 +20,7 @@ $ma = ($a | Measure-Object -Average).Average; $mb = ($b | Measure-Object -Averag
 $h = $sensors.Hardware; "this computer: $($h.CpuName) x$([WattWidget.Processors]::Count), graphics '$($h.GpuName)', laptop $($h.Laptop)"
 "without helper programs: CPU $([Math]::Round($s.CpuLoad))% $([Math]::Round($s.CpuTemp, 1)) deg $([Math]::Round($s.CpuWatts, 1)) W, GPU $([Math]::Round($s.GpuLoad))% $([Math]::Round($s.GpuTemp, 1)) deg $([Math]::Round($s.GpuWatts, 1)) W"
 Check 'load and memory are always known' (-not (N $s.CpuLoad) -and $s.RamTotalGb -gt 0.5)
-$cfg = New-Object WattWidget.Settings; [WattWidget.PowerModel]::Apply($s, $cfg); Check "watts from the wall: $([Math]::Round($s.WallWatts))" ($s.WallWatts -gt 5 -or ($s.DiscreteGpu -and (N $s.GpuLoad)))
+$cfg = New-Object WattWidget.Settings; [WattWidget.PowerModel]::Apply($s, $cfg); Check "watts are measured or absent: $($s.Watts), $($s.WattsOf)" ((N $s.Watts) -eq ($s.WattsOf -eq 'wNone'))
 Check 'all processors are counted' ([WattWidget.Processors]::Count -ge [Environment]::ProcessorCount)
 $none = [Activator]::CreateInstance($asm.GetType('WattWidget.CounterList'), [object[]]@('\No Such Thing(*)\Power')); Check 'a counter this Windows does not have: no error' ($null -eq $none.GetType().GetMethod('Read').Invoke($none, @()))
 $sensors.Dispose()

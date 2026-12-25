@@ -14,12 +14,11 @@ namespace WattWidget
         public double CpuLimit = 95, GpuLimit = 87; // alarm temperatures, from Hardware
         public bool DiscreteGpu = true, Laptop;
         public double BatteryWatts = double.NaN;    // measured, when a laptop runs on its battery
-        public bool Rough;                          // some of the watts had to be guessed from the load
         public bool CpuTempRough;                   // from a sensor near the processor, not inside it
         public bool CpuBusy;                        // working hard for a while, see Alerts
-        public double WallWatts = double.NaN; // estimate, see PowerModel
-        public double PsuLoad = double.NaN;   // 0..1 of the rated output, NaN = the rating is unknown
-        public double DcWatts = double.NaN;   // what the power supply gives to the parts
+        public double Watts = double.NaN;     // the sum of what is measured, see PowerModel
+        public string WattsOf = "wNone";      // which parts are in it: a key of Lang
+        public double PsuLoad = double.NaN;   // 0..1 of the rating, at least; NaN = unknown
         public double RamUsedGb = double.NaN, RamTotalGb = double.NaN;
         public double RamLoad { get { return RamUsedGb / RamTotalGb * 100; } }
         public Level Cpu, Gpu, Psu, Ram;      // filled in by Alerts
@@ -27,70 +26,20 @@ namespace WattWidget
     }
 
     /// <summary>
-    /// Wall power is calculated, not measured: ordinary power supplies report nothing to Windows.
-    /// CPU and GPU watts are real readings; the rest of the PC is a constant; PSU losses follow the 80 PLUS grade.
+    /// Adds up what the parts themselves report, and nothing else. The board, memory, disks, fans and losses have no
+    /// sensors, so they are not guessed: the load of the power supply is at least this sum.
     /// </summary>
     public static class PowerModel
     {
-        const double CpuVrmEfficiency = 0.90; // the CPU sensor sits after the motherboard's converters
-
-        static readonly double[] LoadPoints = { 0.02, 0.05, 0.10, 0.20, 0.50, 1.00 };
-
-        static double[] Curve(string grade)
-        {
-            switch (grade)
-            {
-                case "Bronze":   return new[] { 0.62, 0.74, 0.81, 0.86, 0.89, 0.85 };
-                case "Platinum": return new[] { 0.68, 0.81, 0.88, 0.92, 0.94, 0.91 };
-                case "Titanium": return new[] { 0.72, 0.85, 0.90, 0.94, 0.96, 0.93 };
-                default:         return new[] { 0.66, 0.79, 0.86, 0.90, 0.92, 0.89 }; // Gold
-            }
-        }
-
-        public static double Efficiency(string grade, double load)
-        {
-            double[] c = Curve(grade);
-            if (load <= LoadPoints[0]) return c[0];
-            for (int i = 1; i < c.Length; i++)
-                if (load <= LoadPoints[i])
-                {
-                    double t = (load - LoadPoints[i - 1]) / (LoadPoints[i] - LoadPoints[i - 1]);
-                    return c[i - 1] + (c[i] - c[i - 1]) * t;
-                }
-            return c[c.Length - 1];
-        }
-
-        const double DesktopBase = 45, LaptopBase = 12, AdapterEfficiency = 0.88;
-
         public static void Apply(Sample s, Settings cfg)
         {
-            if (!double.IsNaN(s.BatteryWatts)) { s.WallWatts = s.BatteryWatts; return; }
+            if (!double.IsNaN(s.BatteryWatts)) { s.Watts = s.BatteryWatts; s.WattsOf = "battery"; return; } // the whole computer
 
-            double cpu = s.CpuWatts, gpu = s.GpuWatts;
-            if (double.IsNaN(cpu)) { cpu = GuessCpu(s.CpuLoad, Processors.Count, s.Laptop); s.Rough = true; }
-            if (!s.DiscreteGpu) gpu = 0; // built-in graphics are already part of the processor's watts
-            else if (double.IsNaN(gpu)) { gpu = GuessGpu(s.GpuLoad, s.Laptop); s.Rough = true; }
-            if (double.IsNaN(cpu) || double.IsNaN(gpu)) return; // nothing to go by
-
-            double dc = cpu / CpuVrmEfficiency + gpu + (s.Laptop ? LaptopBase : DesktopBase);
-            if (s.Laptop) { s.WallWatts = dc / AdapterEfficiency; return; }
-            s.DcWatts = dc;
-            double load = dc / cfg.PsuWatts;
-            s.PsuLoad = cfg.PsuKnown ? load : double.NaN;
-            s.WallWatts = dc / Efficiency(cfg.PsuGrade, load);
-        }
-
-        // For machines without power sensors: from idle to a typical maximum, in step with the load.
-        public static double GuessCpu(double load, int threads, bool laptop)
-        {
-            double max = laptop ? 45 : Math.Max(65, Math.Min(200, threads * 7.5)), idle = laptop ? 4 : 15;
-            return idle + (max - idle) * load / 100;
-        }
-
-        public static double GuessGpu(double load, bool laptop)
-        {
-            double max = laptop ? 80 : 200, idle = laptop ? 3 : 12;
-            return idle + (max - idle) * load / 100;
+            bool cpu = !double.IsNaN(s.CpuWatts), gpu = s.DiscreteGpu && !double.IsNaN(s.GpuWatts);
+            s.WattsOf = cpu && gpu ? "wBoth" : gpu ? "wGpu" : !cpu ? "wNone" : s.DiscreteGpu ? "wCpu" : "cpu"; // built-in graphics are part of the processor
+            if (!cpu && !gpu) return;
+            s.Watts = (cpu ? s.CpuWatts : 0) + (gpu ? s.GpuWatts : 0);
+            if (!s.Laptop && cfg.PsuKnown) s.PsuLoad = s.Watts / cfg.PsuWatts;
         }
     }
 

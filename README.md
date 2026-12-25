@@ -2,13 +2,13 @@
 
 **English** · [Русский](README.ru.md) · [Українська](README.uk.md)
 
-A small Windows widget that sits on your desktop and shows what your computer is doing: how many watts it draws from the wall, how loaded and hot the processor and graphics card are, and how much memory is in use.
+A small Windows widget that sits on your desktop and shows what your computer is doing: how many watts the processor and graphics card draw, how loaded and hot they are, and how much memory is in use.
 
 <a href="https://github.com/digitalklondike/watt-widget/releases/latest/download/WattWidget.exe"><img src="docs/download-en.svg" height="60" alt="Download for Windows"></a>
 
 Free, for 64-bit Windows 10 and 11. The download starts right away: open the file and click **Install**.<br>If Windows shows a blue warning, click **More info**, then **Run anyway**. [Why?](#install)
 
-![Showreel: watts from the wall, the widget turns from green to red as the computer heats up, an alert appears, then light, muted and compact looks](docs/reel.webp)
+![Showreel: watts, the widget turns from green to red as the computer heats up, an alert appears, then light, muted and compact looks](docs/reel-1.8.webp)
 
 <sub>The pictures come from the widget itself, with example numbers.</sub>
 
@@ -20,21 +20,21 @@ Free, for 64-bit Windows 10 and 11. The download starts right away: open the fil
 
 **It names the culprit.** When the processor or graphics card gets hot, the widget says which program is behind it. Click either card to see the three programs that load it most, go to one of them, or close it. Closing is always confirmed, works like the cross in the window's corner, and lets the program ask&nbsp;to&nbsp;save&nbsp;first.
 
-![The widget names Google Chrome as the cause of the heat, lists the three busiest programs and asks before closing](docs/programs.png)
+![The widget names Google Chrome as the cause of the heat, lists the three busiest programs and asks before closing](docs/programs-1.8.png)
 
 **It sets itself up.** It recognises your processor and graphics card and uses the limits for those models, so there is nothing to configure.
 
 **It looks the way you like.** Dark or light, bright or muted colours, only the cards you need, or one&nbsp;compact&nbsp;line.
 
-![Dark, light and muted looks](docs/looks.png)
+![Dark, light and muted looks](docs/looks-1.8.png)
 
 **It can be glass.** Make the widget see-through and choose how strongly to blur what is behind it.
 
-![Background blur from 0 to 100 percent](docs/blur.gif)
+![Background blur from 0 to 100 percent](docs/blur-1.8.gif)
 
 **It updates from the widget.** A new version shows up as a line under the cards. One click installs&nbsp;it.
 
-![Compact view with a notice about a new version](docs/update.png)
+![Compact view with a notice about a new version](docs/update-1.8.png)
 
 ## Install
 
@@ -42,7 +42,7 @@ Free, for 64-bit Windows 10 and 11. The download starts right away: open the fil
 2. Open it. Windows will probably say "Windows protected your PC", because the file has no paid signature. Click **More info**, then **Run anyway**.
 3. Choose whether it should start with Windows and click **Install**.
 
-<img src="docs/install.png" width="440" alt="Install window">
+<img src="docs/install-1.8.png" width="440" alt="Install window">
 
 It installs only for you, without administrator rights. **Run without installing** just starts it.
 
@@ -59,7 +59,7 @@ You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Co
 - **Start with Windows** is in the settings, in the menu and in the install window.
 - Settings also have the theme, language (English, Russian, Ukrainian), opacity, background blur, and which cards and alerts&nbsp;to&nbsp;show.
 
-![Settings](docs/settings-1.7.png)
+![Settings](docs/settings-1.8.png)
 
 ## Processor temperature
 
@@ -79,9 +79,9 @@ Without them, some computers, mostly laptops, still have a sensor near the proce
 
 | What | How |
 | --- | --- |
-| Processor load and power | Windows performance counters. Without a power counter, the watts are estimated from the load. |
+| Processor load and power | Windows performance counters. Without a power counter, the widget shows no watts for it. |
 | Graphics card | The NVIDIA or AMD driver, or Windows itself for anything else |
-| Watts from the wall | **An estimate**: processor + graphics card + a fixed amount for the rest, divided by the efficiency of the power supply. Only a wall meter gives the exact figure. On battery, a laptop reports the real draw. |
+| Watts at the top | The sum of what the processor and graphics card report about themselves, nothing is guessed. The board, memory, disks and fans have no sensors, so the whole computer draws more, and a wall meter shows more. On battery, a laptop reports its whole draw. |
 | Power supply rating | Read over USB from some Corsair and NZXT units. Some ready-made computers have it written in the motherboard. An ordinary unit tells the computer nothing, so pick the rating from its label in the settings. Until then the widget shows the watts without the load in percent. |
 | Overheating limits | The graphics card's own limit from its driver, and a table of processor families |
 

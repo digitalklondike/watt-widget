@@ -33,10 +33,12 @@ namespace WattWidget
         static readonly Dictionary<string, string[]> Texts = new Dictionary<string, string[]>
         {
             // Widget
-            { "wall",        new[] { "Из розетки, расчёт", "From the wall, estimated", "З розетки, розрахунок" } },
-            { "wallRough",   new[] { "Из розетки, примерно", "From the wall, roughly", "З розетки, приблизно" } },
+            { "wBoth",         new[] { "Процессор + видеокарта", "Processor + graphics card", "Процесор + відеокарта" } },
+            { "wCpu",          new[] { "Только процессор", "Processor only", "Лише процесор" } },
+            { "wGpu",          new[] { "Только видеокарта", "Graphics card only", "Лише відеокарта" } },
+            { "wNone",         new[] { "Нет датчиков мощности", "No power sensors", "Немає датчиків потужності" } },
             { "battery",     new[] { "От батареи", "From the battery", "Від батареї" } },
-            { "psuShort",    new[] { "Блок питания {0}", "Power supply {0}", "Блок живлення {0}" } },
+            { "psuShort",      new[] { "Блок питания: не меньше {0}", "Power supply: at least {0}", "Блок живлення: не менше {0}" } },
             { "ofWatts",     new[] { "из {0} Вт", "of {0} W", "з {0} Вт" } },
             { "w",           new[] { "Вт", "W", "Вт" } },
             { "cpu",         new[] { "Процессор", "Processor", "Процесор" } },
@@ -51,7 +53,6 @@ namespace WattWidget
             { "ramFull",     new[] { "Почти всё занято: {0}", "Almost full: {0}", "Майже все зайнято: {0}" } },
             { "psuHigh",     new[] { "Высокая нагрузка", "High load", "Високе навантаження" } },
             { "psuFull",     new[] { "Блок питания на пределе", "Power supply at its limit", "Блок живлення на межі" } },
-            { "tip",         new[] { "Из розетки", "Wall", "З розетки" } },
 
             // Who loads it
             { "looking",     new[] { "Смотрю…", "Looking…", "Дивлюся…" } },
@@ -109,9 +110,9 @@ namespace WattWidget
             { "gpuAdvice",   new[] { "Снизь настройки графики, проверь вентиляторы и обдув корпуса.",
                                      "Lower the graphics settings and check the fans and case airflow.",
                                      "Знизь налаштування графіки, перевір вентилятори та обдув корпусу." } },
-            { "psuAdvice",   new[] { "По расчёту нагрузка {0}% от номинала. Снизь её, иначе компьютер может выключиться.",
-                                     "Estimated load is {0}% of the rating. Lower it, or the computer may switch off.",
-                                     "За розрахунком навантаження {0}% від номіналу. Знизь його, інакше комп'ютер може вимкнутися." } },
+            { "psuAdvice",   new[] { "Нагрузка не меньше {0}% от его мощности. Снизь её, иначе компьютер может выключиться.",
+                                     "The load is at least {0}% of its rating. Lower it, or the computer may switch off.",
+                                     "Навантаження не менше {0}% від його потужності. Знизь його, інакше комп'ютер може вимкнутися." } },
             { "ramAlert",    new[] { "Память почти заполнена", "Memory is almost full", "Пам'ять майже заповнена" } },
             { "ramAdvice",   new[] { "Занято {0}. Закрой лишние вкладки и программы.",
                                      "{0} in use. Close tabs and programs you do not need.",
@@ -129,7 +130,7 @@ namespace WattWidget
 
             // Settings window
             { "sShow",       new[] { "Что показывать", "What to show", "Що показувати" } },
-            { "sWall",       new[] { "Потребление из розетки", "Wall power", "Споживання з розетки" } },
+            { "sWall",         new[] { "Ватты процессора и видеокарты", "Processor and graphics card watts", "Вати процесора й відеокарти" } },
             { "sChart",      new[] { "График за минуту", "One-minute chart", "Графік за хвилину" } },
             { "sPsu",        new[] { "Нагрузка на блок питания", "Power supply load", "Навантаження на блок живлення" } },
             { "sCpu",        new[] { "Процессор", "Processor", "Процесор" } },
@@ -182,7 +183,7 @@ namespace WattWidget
             { "sCopied",     new[] { "Скопировано", "Copied", "Скопійовано" } },
 
             // Installing and removing
-            { "wAbout",      new[] { "Показывает нагрузку, температуры и сколько ватт компьютер берёт из розетки.", "Shows load, temperatures and how many watts your computer draws from the wall.", "Показує навантаження, температури й скільки ватів комп'ютер бере з розетки." } },
+            { "wAbout",      new[] { "Показывает нагрузку, температуры и сколько ватт берут процессор и видеокарта.", "Shows load, temperatures and how many watts the processor and graphics card draw.", "Показує навантаження, температури та скільки ватів беруть процесор і відеокарта." } },
             { "wHow",        new[] { "Установится только для тебя, без прав администратора. Удалить можно в Параметрах Windows, в списке приложений.", "Installs just for you, without administrator rights. You can remove it in Windows Settings, in the list of apps.", "Встановиться лише для тебе, без прав адміністратора. Видалити можна в Параметрах Windows, у списку програм." } },
             { "wInstall",    new[] { "Установить", "Install", "Встановити" } },
             { "wRun",        new[] { "Запустить без установки", "Run without installing", "Запустити без встановлення" } },

@@ -11,9 +11,8 @@ namespace WattWidget
     {
         public double Left = double.NaN, Top = double.NaN;
         public bool Visible = true, Pinned = true, Compact = false, ClickThrough = false;
-        public const int TypicalPsu = 750;
-        public int PsuWatts = TypicalPsu; // while the rating is unknown, only the losses are worked out from this
-        public string PsuGrade = "Gold", PsuModel = "";
+        public int PsuWatts = 750; // counts only if PsuKnown
+        public string PsuModel = "";
         public string PsuSource = ""; // Usb: the unit named itself, Board: the board describes it, Saved: picked by the user, empty: unknown
         public bool PsuKnown { get { return PsuSource != ""; } }
 
@@ -68,7 +67,6 @@ namespace WattWidget
                 s.Compact = Flag(d, "Compact", s.Compact);
                 s.ClickThrough = Flag(d, "ClickThrough", s.ClickThrough);
                 s.PsuWatts = (int)Math.Max(100, Number(d, "PsuWatts", s.PsuWatts));
-                if (d.ContainsKey("PsuGrade")) s.PsuGrade = d["PsuGrade"];
                 if (d.ContainsKey("PsuModel")) s.PsuModel = d["PsuModel"];
                 s.PsuSource = d.ContainsKey("PsuSource") ? d["PsuSource"] : "Saved"; // files from before 1.3 hold a confirmed rating
                 if (s.PsuSource == "Estimate") s.PsuSource = ""; // 1.3 to 1.6 guessed
@@ -105,7 +103,7 @@ namespace WattWidget
                 {
                     "Left=" + Left.ToString(c), "Top=" + Top.ToString(c),
                     "Visible=" + Visible, "Pinned=" + Pinned, "Compact=" + Compact, "ClickThrough=" + ClickThrough,
-                    "PsuWatts=" + PsuWatts.ToString(c), "PsuGrade=" + PsuGrade, "PsuModel=" + PsuModel, "PsuSource=" + PsuSource,
+                    "PsuWatts=" + PsuWatts.ToString(c), "PsuModel=" + PsuModel, "PsuSource=" + PsuSource,
                     "ShowPower=" + ShowPower, "ShowChart=" + ShowChart, "ShowPsu=" + ShowPsu,
                     "ShowCpu=" + ShowCpu, "ShowGpu=" + ShowGpu, "ShowRam=" + ShowRam,
                     "Language=" + Language, "Theme=" + Theme, "Opacity=" + Opacity.ToString(c), "ColorOpacity=" + ColorOpacity.ToString(c),
