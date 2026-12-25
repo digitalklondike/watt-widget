@@ -1,6 +1,4 @@
-<a href="https://www.linkedin.com/in/nikitahoriachko/"><img src="docs/linkedin.svg" align="right" height="36" alt="LinkedIn"></a>
-
-# Watt Widget
+# Watt Widget <a href="https://www.linkedin.com/in/nikitahoriachko/"><img src="docs/linkedin.svg" align="right" height="36" alt="LinkedIn"></a>
 
 **English** · [Русский](README.ru.md) · [Українська](README.uk.md)
 
