@@ -34,22 +34,38 @@ $o = [object[]]@($d.PSObject.BaseObject, 0.0, 0.0, 0.0); [void]$adl.GetMethod('P
 $o = [object[]]@('Radeon RX 7800 XT', 0.0, 0.0, 0.0); [void]$adl.GetMethod('Read').Invoke([Activator]::CreateInstance($adl), $o); Check 'no AMD driver: no crash' ([double]::IsNaN($o[1]))
 # --- no power sensors, laptop, battery
 $cfg = New-Object WattWidget.Settings
-function Total($set) { $s = New-Object WattWidget.Sample; $s.CpuLoad = 50; $s.GpuLoad = 50; foreach ($k in $set.Keys) { $s.$k = $set[$k] }; [WattWidget.PowerModel]::Apply($s, $cfg); $s }
+function Total($set, $with = $cfg) { $s = New-Object WattWidget.Sample; $s.CpuLoad = 50; $s.GpuLoad = 50; foreach ($k in $set.Keys) { $s.$k = $set[$k] }; [WattWidget.PowerModel]::Apply($s, $with); $s }
 $a = Total @{}; Check "no watt sensors: about $([int]$a.WallWatts) W, marked as rough" ($a.Rough -and $a.WallWatts -gt 150 -and $a.WallWatts -lt 400)
 $a = Total @{CpuWatts = 60; DiscreteGpu = $false }; Check "built-in graphics: $([int]$a.WallWatts) W" (-not $a.Rough -and $a.WallWatts -gt 110 -and $a.WallWatts -lt 160)
 $a = Total @{CpuWatts = 20; DiscreteGpu = $false; Laptop = $true }; Check "laptop on mains: $([int]$a.WallWatts) W, no PSU load" ($a.WallWatts -gt 30 -and $a.WallWatts -lt 50 -and [double]::IsNaN($a.PsuLoad))
 $a = Total @{BatteryWatts = 14.2; Laptop = $true }; Check 'laptop on battery: measured' ($a.WallWatts -eq 14.2)
 
 # --- power supply
-$D = [WattWidget.PsuDetector]
-$c = New-Object WattWidget.Settings; $c.PsuSource = 'Saved'; $D::Detect($c, 220, $false, "USB\VID_1B1C&PID_1C07\1234`0USB\VID_046D&PID_C52B\1")
+$D = [WattWidget.PsuDetector]; $none = New-Object byte[] 0
+function Psu($source, $watts) { $c = New-Object WattWidget.Settings; $c.PsuSource = $source; if ($watts) { $c.PsuWatts = $watts }; $c }
+$c = Psu 'Saved' 850; $D::Detect($c, "USB\VID_1B1C&PID_1C07\1234`0USB\VID_046D&PID_C52B\1", $none)
 Check "a digital unit wins: $($c.PsuModel) $($c.PsuWatts) $($c.PsuGrade)" ($c.PsuSource -eq 'Usb' -and $c.PsuWatts -eq 1000 -and $c.PsuGrade -eq 'Platinum')
-$c = New-Object WattWidget.Settings; $c.PsuSource = 'Saved'; $D::Detect($c, 220, $false, ''); Check 'saved value survives' ($c.PsuWatts -eq 750 -and $c.PsuGrade -eq 'Gold' -and $c.PsuSource -eq 'Saved')
-foreach ($p in @(115, $false, 0, 550), @(220, $false, 0, 650), @(320, $false, 0, 850), @(450, $true, 0, 1200), @([double]::NaN, $false, 0, 650), @(5000, $true, 0, 1600), @(220, $false, 620, 750)) { $g = $D::Estimate($p[0], $p[1], $p[2]); Check "card $($p[0]) W, strong CPU $($p[1]), proven $($p[2]) -> $g W" ($g -eq $p[3]) }
-# guessed rating: amber at most, no alarm; known rating: alarm
-foreach ($src in 'Estimate', 'Saved') { $c = New-Object WattWidget.Settings; $c.PsuSource = $src; $a = New-Object WattWidget.Alerts
-  foreach ($i in 1..10) { $s = New-Object WattWidget.Sample; $s.PsuLoad = 0.97; $a.Apply($s, $c) }
-  "$src : $($s.Psu), stress $([WattWidget.Stress]::Psu($s, $c))"; Check "$src rating" ($(if ($src -eq 'Saved') { $s.Psu -eq 'Critical' } else { $s.Psu -eq 'Warning' })) }
+$c = Psu 'Usb' 1000; $D::Detect($c, '', $none); Check 'the digital unit is gone: unknown again' (-not $c.PsuKnown)
+# the board's description: a processor record, the power supply records, the end
+function Board($units) {
+  $b = [Collections.Generic.List[byte]](New-Object byte[] 8)
+  function Add-Record($type, $body, $texts) { $b.Add($type); $b.Add(4 + $body.Count); $b.AddRange([byte[]](0, 0)); if ($body) { $b.AddRange([byte[]]$body) }
+    foreach ($t in $texts) { $b.AddRange([Text.Encoding]::ASCII.GetBytes($t)); $b.Add(0) }; if (-not $texts) { $b.Add(0) }; $b.Add(0) }
+  Add-Record 4 (1, 2, 3) @('CPU0'); Add-Record 32 (0, 0) @()
+  foreach ($u in $units) { Add-Record 39 (@(1, 1, 2, 3, 4, 5, 6, 7) + [BitConverter]::GetBytes([uint16]$u[1]) + @(0, 0)) @('Bay', $u[0], $u[0], $u[2], '1', $u[0], '1') }
+  Add-Record 127 @() @(); , $b.ToArray() }
+$dummy = 'To Be Filled By O.E.M.'
+foreach ($p in @('Dell, 460 W', 460, @(, @('DELL', 460, 'CN01'))), @('nothing filled in', 0, @(, @($dummy, 0x8000, $dummy))), @('placeholder with a number', 0, @(, @('Default string', 500, 'Default string'))),
+    @('a name without a rating', 0, @(, @('HP', 0x8000, '1'))), @('nonsense rating', 0, @(, @('HP', 5, '1'))), @('server with two units', 0, @(@('HP', 800, '1'), @('HP', 800, '2'))), @('no record', 0, @())) {
+  $w = $D::FromBoard((Board $p[2])); Check "board, $($p[0]): $w W" ($w -eq $p[1]) }
+$whole = Board @(, @('DELL', 460, 'CN01')); $cut = 0; foreach ($n in 0..($whole.Length - 1)) { $x = New-Object byte[] $n; [Array]::Copy($whole, $x, $n); [void]$D::FromBoard($x); $cut++ }; Check "damaged description: $cut cut-off copies, no error" ($cut -eq $whole.Length)
+$c = Psu ''; $D::Detect($c, '', $whole); Check 'the board tells the rating' ($c.PsuSource -eq 'Board' -and $c.PsuWatts -eq 460)
+$c = Psu 'Saved' 750; $D::Detect($c, '', $whole); Check 'the choice of the user stays' ($c.PsuSource -eq 'Saved' -and $c.PsuWatts -eq 750)
+$c = Psu ''; $D::Choose($c, 1000); Check 'picked by hand: 1000 W' ($c.PsuKnown -and $c.PsuSource -eq 'Saved' -and $c.PsuWatts -eq 1000)
+# unknown rating: watts, but no percent and no alarm; known rating: percent and alarm
+foreach ($src in '', 'Saved') { $c = Psu $src; $a = New-Object WattWidget.Alerts
+  foreach ($i in 1..10) { $s = Total @{CpuWatts = 250; GpuWatts = 420; CpuTemp = 60; GpuTemp = 60; CpuLoad = 100; GpuLoad = 100 } $c; $a.Apply($s, $c) }
+  Check "rating '$src': $([int]$s.WallWatts) W, load $($s.PsuLoad), $($s.Psu), stress $([WattWidget.Stress]::Psu($s, $c))" ($(if ($src) { $s.Psu -eq 'Critical' -and $s.PsuLoad -gt 0.9 } else { $s.Psu -eq 'Normal' -and [double]::IsNaN($s.PsuLoad) -and $s.WallWatts -gt 700 -and [WattWidget.Stress]::Psu($s, $c) -lt 0.75 })) }
 
 # --- this very computer, whatever it is: no error, and at least load and memory
 $r = New-Object WattWidget.SensorReader; [void]$r.Read(); Start-Sleep -Milliseconds 1100; $x = $r.Read(); [WattWidget.PowerModel]::Apply($x, $cfg)

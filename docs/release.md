@@ -1,12 +1,12 @@
-**New in 1.6**
-- Click the processor or graphics card to see the three programs that load it most. Go to them or close them right there. When something overheats, the warning names the program.
-- The widget can read the processor temperature itself, without other programs. Turn it on in the processor card.
-- Works on more computers: several graphics cards, more than 64 threads, damaged Windows counters.
+**New in 1.7**
+- The widget no longer guesses how big the power supply is. If it cannot find out, it says so.
+- Pick the rating from the label in the settings, and the widget shows the load in percent and warns you near the limit.
+- On ready-made computers it reads the rating from the motherboard, if the maker wrote it there.
 
-**Что нового в 1.6**
-- Нажми на карточку процессора или видеокарты и увидишь три программы, которые грузят их больше всего. Можно сразу перейти к ним или закрыть. При перегреве предупреждение называет программу.
-- Виджет может сам читать температуру процессора, без других программ. Включается в карточке процессора.
-- Работает на большем числе компьютеров: несколько видеокарт, больше 64 потоков, повреждённые счётчики Windows.
+**Что нового в 1.7**
+- Виджет больше не угадывает мощность блока питания. Если узнать её нельзя, он так и пишет.
+- Выбери мощность с наклейки в настройках, и виджет покажет нагрузку в процентах и предупредит у предела.
+- У готовых компьютеров он читает мощность из материнской платы, если изготовитель её туда записал.
 
 ---
 

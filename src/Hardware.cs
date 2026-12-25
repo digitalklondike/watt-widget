@@ -15,7 +15,6 @@ namespace WattWidget
         public bool Laptop, DiscreteGpu;
         public bool HasCpuTemp;              // some program shares the processor temperature
         public bool SensorPossible;          // the widget could read it itself, see CpuSensor
-        public bool StrongCpu { get { return Regex.IsMatch(CpuName, @"i9-|Ultra 9|Ryzen 9|Threadripper"); } }
 
         const double CpuMargin = 5, GpuMargin = 6, UnknownGpuLimit = 87, HottestGpuLimit = 95;
 

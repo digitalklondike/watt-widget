@@ -10,11 +10,11 @@ namespace WattWidget
     /// <summary>Draws the whole widget. Everything is painted by hand, so an update costs almost nothing.</summary>
     public class WidgetView : FrameworkElement
     {
-        const double FullW = 312, Edge = 8, Gap = 6, PowerH = 200, PowerShortH = 158, ChipH = 142, RamH = 78, CompactH = 56, NoticeH = 46;
+        const double FullW = 312, Edge = 8, Gap = 6, PowerH = 200, PowerAskH = 188, PowerShortH = 158, ChipH = 142, RamH = 78, CompactH = 56, NoticeH = 46;
         const double WallItemW = 108, ChipItemW = 116, RamItemW = 92;
         const int HistorySize = 60;
 
-        public event Action ProgramsToggled, TurnOnClicked;
+        public event Action ProgramsToggled, TurnOnClicked, RatingClicked;
         public bool CanTurnOn; // the processor has a sensor that nobody reads yet
         public event Action PinClicked, SettingsClicked, CompactClicked, HideClicked, NoticeAccepted, NoticeClosed;
 
@@ -38,7 +38,7 @@ namespace WattWidget
         {
             cfg = settings;
             ApplySettings();
-            MouseMove += delegate { Cursor = PartAt(Mouse.GetPosition(this)) == Part.None ? null : Cursors.Hand; InvalidateVisual(); };
+            MouseMove += delegate { Point p = Mouse.GetPosition(this); Cursor = PartAt(p) != Part.None || RatingRect.Contains(p) ? Cursors.Hand : null; InvalidateVisual(); };
             MouseEnter += delegate { InvalidateVisual(); };
             MouseLeave += delegate { InvalidateVisual(); };
         }
@@ -59,7 +59,7 @@ namespace WattWidget
             {
                 Width = FullW;
                 double h = 2 * Edge - Gap;
-                if (cfg.ShowPower) h += Gap + (cfg.PsuLine ? PowerH : PowerShortH);
+                if (cfg.ShowPower) h += Gap + PowerHeight;
                 if (cfg.ShowCpu || cfg.ShowGpu) h += Gap + ChipH;
                 if (programs > 0) h += Gap + programs;
                 if (cfg.ShowRam) h += Gap + RamH;
@@ -115,6 +115,7 @@ namespace WattWidget
             if (noticeText != null && NoticeCloseRect.Contains(p)) { if (NoticeClosed != null) NoticeClosed(); return true; }
             if (NoticeButtonRect.Contains(p)) { if (NoticeAccepted != null) NoticeAccepted(); return true; }
             if (TurnOnRect.Contains(p)) { if (TurnOnClicked != null) TurnOnClicked(); return true; }
+            if (RatingRect.Contains(p)) { if (RatingClicked != null) RatingClicked(); return true; }
             if (Programs.Click(ProgramsRect, p)) { InvalidateVisual(); return true; }
             Action[] actions = { HideClicked, CompactClicked, PinClicked, SettingsClicked };
             for (int i = 0; i < actions.Length; i++)
@@ -180,7 +181,19 @@ namespace WattWidget
             }
         }
 
-        double ChipsTop { get { return Edge + (cfg.ShowPower ? (cfg.PsuLine ? PowerH : PowerShortH) + Gap : 0); } }
+        double PowerHeight { get { return !cfg.PsuLine ? PowerShortH : cfg.PsuKnown ? PowerH : PowerAskH; } }
+        double ChipsTop { get { return Edge + (cfg.ShowPower ? PowerHeight + Gap : 0); } }
+
+        /// <summary>The button in place of the load while nobody knows how big the power supply is.</summary>
+        public Rect RatingRect
+        {
+            get
+            {
+                if (cfg.Compact || !cfg.ShowPower || !cfg.PsuLine || cfg.PsuKnown) return Rect.Empty;
+                double w = Text(L.T("setRating"), Regular, 12, theme.Text.Ink).Width + 24;
+                return new Rect(FullW - Edge - 14 - w, Edge + 149, w, 26);
+            }
+        }
 
         public Rect ProgramsRect
         {
@@ -262,7 +275,7 @@ namespace WattWidget
             double y = Edge, w = FullW - 2 * Edge;
             if (cfg.ShowPower)
             {
-                double h = cfg.PsuLine ? PowerH : PowerShortH;
+                double h = PowerHeight;
                 DrawPower(dc, new Rect(Edge, y, w, h));
                 y += h + Gap;
             }
@@ -305,11 +318,20 @@ namespace WattWidget
             DrawValue(dc, Number(now.WallWatts), L.T("w"), 68, 22, x - 3, r.Y + 98, ink.Ink, ink.Soft);
             if (cfg.ShowChart) DrawHistory(dc, new Rect(x, r.Y + 110, right - x, 28), ink.Ink);
             if (!cfg.PsuLine) return;
+            if (!cfg.PsuKnown)
+            {
+                Rect b = RatingRect;
+                FormattedText name = Text(L.T("sPower"), Regular, 12, ink.Soft), ask = Text(L.T("setRating"), Regular, 12, ink.Ink);
+                dc.DrawText(name, new Point(x, b.Y + (b.Height - name.Height) / 2));
+                dc.DrawRoundedRectangle(b.Contains(Mouse.GetPosition(this)) ? theme.ButtonHover : theme.Button, null, b, 13, 13);
+                dc.DrawText(ask, new Point(b.X + 12, b.Y + (b.Height - ask.Height) / 2));
+                return;
+            }
 
             DrawTicks(dc, x, r.Y + 158, right - x, 45, 8, now.PsuLoad, ink);
             string load = double.IsNaN(now.PsuLoad) ? "—" : Math.Round(now.PsuLoad * 100) + "%";
             dc.DrawText(Text(L.T("psuShort", load), Regular, 12, ink.Ink), new Point(x, r.Y + 173));
-            FormattedText rated = Text(L.T("ofWatts", (cfg.PsuKnown ? "" : "~") + cfg.PsuWatts), Regular, 12, ink.Dim);
+            FormattedText rated = Text(L.T("ofWatts", cfg.PsuWatts), Regular, 12, ink.Dim);
             dc.DrawText(rated, new Point(right - rated.Width, r.Y + 173));
         }
 

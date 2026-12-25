@@ -33,11 +33,10 @@ namespace WattWidget
     {
         public static double Cpu(Sample s) { return Chip(s.CpuTemp, s.CpuLoad, s.CpuLimit); }
         public static double Gpu(Sample s) { return Chip(s.GpuTemp, s.GpuLoad, s.GpuLimit); }
-        public static double Psu(Sample s, Settings c) 
+        public static double Psu(Sample s, Settings c)
         {
-            if (c.Laptop) return Math.Max(OrZero(Cpu(s)), OrZero(Gpu(s))); // no power supply: as calm as its hottest part
-            double v = Ramp(s.PsuLoad * 100, 15, Alerts.PsuLimit - Alerts.PsuWarnBelow, Alerts.PsuLimit);
-            return c.PsuKnown || double.IsNaN(v) ? v : Math.Min(0.75, v); // no red for a guessed rating
+            if (c.Laptop || !c.PsuKnown) return Math.Max(OrZero(Cpu(s)), OrZero(Gpu(s))); // nothing to compare with: as calm as the hottest part
+            return Ramp(s.PsuLoad * 100, 15, Alerts.PsuLimit - Alerts.PsuWarnBelow, Alerts.PsuLimit);
         }
         public static double Ram(Sample s) { return Ramp(s.RamLoad, 50, Alerts.RamWarn, Alerts.RamLimit); }
 

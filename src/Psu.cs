@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace WattWidget
 {
     /// <summary>
     /// Finds out what power supply is inside. Ordinary units have no data link at all, so there are only two ways:
-    /// a few digital models identify themselves over USB, and for the rest a typical size is worked out from the parts.
+    /// a few digital models identify themselves over USB, and some ready-made computers carry the rating in the
+    /// description of their board. In all other cases the rating is unknown until the user picks it.
     /// </summary>
     public static class PsuDetector
     {
@@ -27,25 +30,36 @@ namespace WattWidget
             U("VID_7793&PID_5911", "NZXT E500", 500, "Gold"), U("VID_7793&PID_5912", "NZXT E650", 650, "Gold"), U("VID_7793&PID_2500", "NZXT E850", 850, "Gold")
         };
 
-        static readonly int[] Sizes = { 450, 550, 650, 750, 850, 1000, 1200, 1600 };
-        const double BaseWatts = 45, ProvenShare = 0.85, Headroom = 1.4; // lands on or one step above what card makers recommend
-        const int UnknownCardSize = 650;
+        /// <summary>The usual sizes to choose from; Settings.xaml has a button for each.</summary>
+        public static readonly int[] Sizes = { 450, 500, 550, 600, 650, 700, 750, 850, 1000, 1200, 1600 };
 
-        /// <summary>
-        /// Updates the settings. A saved rating is only replaced by a unit that names itself: a guess must not overwrite it.
-        /// </summary>
-        public static void Detect(Settings cfg, double gpuMaxWatts, bool strongCpu, string usbDevices)
+        public static void Detect(Settings cfg) { Detect(cfg, UsbDevices(), BoardTable()); }
+
+        /// <summary>A unit that names itself wins over the choice of the user, and that choice over the board's description.</summary>
+        public static void Detect(Settings cfg, string usbDevices, byte[] boardTable)
         {
             Unit unit = Find(usbDevices);
             if (unit != null)
             {
                 cfg.PsuSource = "Usb"; cfg.PsuModel = unit.Name; cfg.PsuWatts = unit.Watts; cfg.PsuGrade = unit.Grade;
+                return;
             }
-            else if (cfg.PsuSource != "Saved")
-            {
-                cfg.PsuSource = "Estimate"; cfg.PsuModel = ""; cfg.PsuGrade = "Gold";
-                cfg.PsuWatts = Estimate(gpuMaxWatts, strongCpu, cfg.PsuProven);
-            }
+            if (cfg.PsuSource == "Saved") return;
+            int watts = FromBoard(boardTable);
+            Set(cfg, watts > 0 ? "Board" : "", watts);
+        }
+
+        /// <summary>The user picked a size; 0 = find out by itself.</summary>
+        public static void Choose(Settings cfg, int watts)
+        {
+            Set(cfg, watts > 0 ? "Saved" : "", watts);
+            if (watts == 0) Detect(cfg);
+        }
+
+        static void Set(Settings cfg, string source, int watts)
+        {
+            cfg.PsuSource = source; cfg.PsuModel = ""; cfg.PsuGrade = "Gold";
+            cfg.PsuWatts = watts > 0 ? watts : Settings.TypicalPsu;
         }
 
         public static Unit Find(string usbDevices)
@@ -55,13 +69,67 @@ namespace WattWidget
             return null;
         }
 
-        /// <param name="proven">Watts the unit has already carried without switching off: it cannot be smaller than that.</param>
-        public static int Estimate(double gpuMaxWatts, bool strongCpu, double proven)
+        const int PowerSupplyRecord = 39, EndRecord = 127, TableHeader = 8;
+
+        /// <summary>
+        /// The rating from the "System Power Supply" record of SMBIOS, 0 = not there. Most boards fill the record with
+        /// placeholders, so it counts only if the unit also has a real name. Servers with several units do not count.
+        /// </summary>
+        public static int FromBoard(byte[] table)
         {
-            double parts = double.IsNaN(gpuMaxWatts) ? UnknownCardSize : (gpuMaxWatts + (strongCpu ? 230 : 180) + BaseWatts) * Headroom;
-            double need = Math.Max(parts, proven / ProvenShare);
-            foreach (int size in Sizes) if (size >= need) return size;
-            return Sizes[Sizes.Length - 1];
+            int found = 0;
+            for (int at = TableHeader; at + 4 <= table.Length; )
+            {
+                int type = table[at], length = table[at + 1];
+                if (length < 4 || type == EndRecord || at + length > table.Length) break;
+                int next;
+                List<string> texts = Texts(table, at + length, out next);
+                if (type == PowerSupplyRecord && length >= 14)
+                {
+                    int watts = BitConverter.ToUInt16(table, at + 12);
+                    bool named = IsReal(texts, table[at + 6]) || IsReal(texts, table[at + 7]) || IsReal(texts, table[at + 10]); // name, maker, model
+                    if (named && watts >= 150 && watts <= 2400)
+                    {
+                        if (found > 0) return 0;
+                        found = watts;
+                    }
+                }
+                at = next;
+            }
+            return found;
+        }
+
+        /// <summary>The texts behind a record: each ends with a zero, the last one with two.</summary>
+        static List<string> Texts(byte[] table, int at, out int next)
+        {
+            var texts = new List<string>();
+            while (at < table.Length && table[at] != 0)
+            {
+                int end = Array.IndexOf(table, (byte)0, at);
+                if (end < 0) end = table.Length;
+                texts.Add(Encoding.ASCII.GetString(table, at, end - at).Trim());
+                at = end + 1;
+            }
+            next = at + (texts.Count == 0 ? 2 : 1);
+            return texts;
+        }
+
+        static bool IsReal(List<string> texts, int number)
+        {
+            if (number < 1 || number > texts.Count) return false;
+            string t = texts[number - 1].ToLowerInvariant();
+            foreach (string dummy in new[] { "o.e.m", "oem", "default", "not specified", "unknown", "none", "n/a", "string", "undefined" })
+                if (t.Contains(dummy)) return false;
+            return t.Trim('0', ' ', '.', '-', 'x').Length > 1;
+        }
+
+        [DllImport("kernel32.dll")] static extern int GetSystemFirmwareTable(uint provider, uint id, byte[] buffer, int size);
+        const uint Smbios = 0x52534D42; // "RSMB"
+
+        static byte[] BoardTable()
+        {
+            var table = new byte[Math.Max(0, GetSystemFirmwareTable(Smbios, 0, null, 0))];
+            return GetSystemFirmwareTable(Smbios, 0, table, table.Length) == table.Length ? table : new byte[0];
         }
 
         const uint ByEnumerator = 0x1, PresentOnly = 0x100;
@@ -71,7 +139,7 @@ namespace WattWidget
         static extern int CM_Get_Device_ID_ListW(string filter, char[] buffer, int length, uint flags);
 
         /// <summary>Ids of all USB devices that are plugged in now.</summary>
-        public static string UsbDevices()
+        static string UsbDevices()
         {
             int length;
             if (CM_Get_Device_ID_List_SizeW(out length, "USB", ByEnumerator | PresentOnly) != 0 || length <= 0) return "";

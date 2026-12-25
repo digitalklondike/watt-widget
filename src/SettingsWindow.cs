@@ -80,6 +80,9 @@ namespace WattWidget
             BindChoice("Lang_", L.Codes, () => cfg.Language, v => cfg.Language = v);
             BindChoice("Theme_", new[] { "Dark", "Light", "Auto" }, () => cfg.Theme, v => cfg.Theme = v);
 
+            BindChoice("Psu_", ("0 " + string.Join(" ", PsuDetector.Sizes)).Split(' '),
+                () => cfg.PsuSource == "Saved" ? cfg.PsuWatts.ToString() : "0", v => PsuDetector.Choose(cfg, int.Parse(v)));
+
             BindPercent("Opacity", () => cfg.Opacity, v => cfg.Opacity = v);
             BindPercent("Blur", () => cfg.Blur, v => cfg.Blur = v);
             BindPercent("Color", () => cfg.ColorOpacity, v => cfg.ColorOpacity = v);
@@ -105,8 +108,10 @@ namespace WattWidget
 
                 Found("Cpu", hw.CpuName, L.T(hw.CpuRunsAtMax ? "normalTo" : "alarmFrom", hw.CpuRunsAtMax ? hw.CpuMax : hw.CpuLimit(100)));
                 Found("Gpu", hw.GpuName, hw.DiscreteGpu ? L.T("alarmFrom", hw.GpuLimit) : L.T("builtIn"));
-                Found("Psu", cfg.Laptop ? "" : cfg.PsuSource == "Usb" ? cfg.PsuModel : L.T("sPower"), L.T(cfg.PsuKnown ? "psuRating" : "psuAbout", cfg.PsuWatts));
-                string note = cfg.Laptop || cfg.PsuSource == "Usb" ? "" : L.T(cfg.PsuKnown ? "psuFromSaved" : "psuFromParts");
+                Found("Psu", cfg.Laptop ? "" : cfg.PsuSource == "Usb" ? cfg.PsuModel : L.T("sPower"), cfg.PsuKnown ? L.T("psuRating", cfg.PsuWatts) : L.T("psuUnknown"));
+                bool names = cfg.Laptop || cfg.PsuSource == "Usb"; // nothing to pick
+                Find<FrameworkElement>("PsuChoice").Visibility = names ? Visibility.Collapsed : Visibility.Visible;
+                string note = names ? "" : L.T(cfg.PsuSource == "Saved" ? "psuPicked" : cfg.PsuSource == "Board" ? "psuBoard" : "psuPick");
                 if (!hw.HasCpuTemp) note = (note + " " + L.T(hw.SensorPossible ? "canTurnOn" : "needSensor")).Trim();
                 var sensor = Find<Button>("SensorButton");
                 sensor.Visibility = SensorSetup.Installed || hw.SensorPossible && !hw.HasCpuTemp ? Visibility.Visible : Visibility.Collapsed;
@@ -130,6 +135,12 @@ namespace WattWidget
                 if (cfg.Laptop) Find<CheckBox>("ShowPsu").IsEnabled = false;
             }
             finally { refreshing = false; }
+        }
+
+        /// <summary>On a small screen the window scrolls: bring the choice of the power supply into view.</summary>
+        public void GoToPsu()
+        {
+            Dispatcher.BeginInvoke(new Action(Find<FrameworkElement>("FoundNote").BringIntoView), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         void Change(Action set)

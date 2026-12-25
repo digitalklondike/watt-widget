@@ -13,7 +13,7 @@ using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("Watt Widget")]
 [assembly: AssemblyProduct("Watt Widget")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace WattWidget
@@ -145,9 +145,6 @@ namespace WattWidget
         readonly DateTime[] snoozedUntil = new DateTime[3];
         DateTime lastSound;
         readonly DispatcherTimer previewEnd = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
-        double gpuMaxWatts = double.NaN;
-        bool psuChecked;
-        int nearLimit; // seconds in a row
         int bannerFor = -1; // 0 = power supply, 1 = processor, 2 = graphics card
         bool reading;
         Sample last;
@@ -161,6 +158,7 @@ namespace WattWidget
             cfg = settings;
             cfg.Normalize();
             cfg.Laptop = sensors.Hardware.Laptop;
+            if (!cfg.Laptop) PsuDetector.Detect(cfg);
             saveSettings = persist;
             L.Use(cfg.Language);
 
@@ -181,6 +179,7 @@ namespace WattWidget
             win.View.CompactClicked += delegate { cfg.Compact = !cfg.Compact; ApplySettings(); };
             win.View.HideClicked += delegate { SetVisible(false); };
             win.View.SettingsClicked += OpenSettings;
+            win.View.RatingClicked += delegate { OpenSettings(); settingsWindow.GoToPsu(); };
             win.View.NoticeAccepted += delegate { if (heated != Part.None) ShowPrograms(heated); else Update(); };
             win.View.ProgramsToggled += ProgramsToggled;
             win.View.TurnOnClicked += delegate { TurnSensor(true); };
@@ -232,7 +231,6 @@ namespace WattWidget
                 Part open = win.View.Programs.Part;
                 Sample s = await Task.Run(() => ReadAll(open));
                 PowerModel.Apply(s, cfg);
-                if (SizePsu(s)) PowerModel.Apply(s, cfg);
                 last = s;
                 alerts.Apply(s, cfg);
                 win.View.CanTurnOn = sensors.Hardware.SensorPossible;
@@ -382,7 +380,7 @@ namespace WattWidget
             return "Watt Widget " + Setup.ThisVersion.ToString(3) + ", Windows " + Environment.OSVersion.Version + (h.Laptop ? ", laptop" : ", desktop")
                 + "\nCPU: " + h.CpuName + ", load " + n(s.CpuLoad) + " %, " + n(s.CpuTemp) + (s.CpuTempRough ? " C (near it), " : SensorSetup.Installed ? " C (own sensor), " : " C, ") + n(s.CpuWatts) + " W, alarm at " + n(s.CpuLimit) + " C"
                 + "\nGPU: " + h.GpuName + (s.DiscreteGpu ? "" : " (built in)") + ", load " + n(s.GpuLoad) + " %, " + n(s.GpuTemp) + " C, " + n(s.GpuWatts) + " W, alarm at " + n(s.GpuLimit) + " C"
-                + "\nPower supply: " + (h.Laptop ? "n/a" : cfg.PsuWatts + " W, " + cfg.PsuSource + " " + cfg.PsuModel).TrimEnd()
+                + "\nPower supply: " + (h.Laptop ? "n/a" : !cfg.PsuKnown ? "unknown" : cfg.PsuWatts + " W, " + cfg.PsuSource + " " + cfg.PsuModel).TrimEnd()
                 + "\nRAM: " + n(s.RamUsedGb) + " of " + n(s.RamTotalGb) + " GB";
         }
 
@@ -535,35 +533,6 @@ namespace WattWidget
         {
             previewEnd.Stop();
             banner.Dismiss();
-        }
-
-        // ---------- power supply ----------
-
-        /// <summary>
-        /// Looks at the power supply at every start and when the graphics card shows up. An estimate also corrects itself:
-        /// if the computer keeps running near the supposed limit, the unit is evidently bigger than that.
-        /// </summary>
-        bool SizePsu(Sample s)
-        {
-            if (cfg.Laptop) return false;
-            bool changed = !psuChecked || !double.IsNaN(s.GpuMaxWatts) && s.GpuMaxWatts != gpuMaxWatts;
-            psuChecked = true;
-            if (!double.IsNaN(s.GpuMaxWatts)) gpuMaxWatts = s.GpuMaxWatts;
-
-            nearLimit = !cfg.PsuKnown && !s.Rough && s.DcWatts > cfg.PsuWatts * 0.9 ? nearLimit + 1 : 0;
-            if (nearLimit >= 10 && s.DcWatts > cfg.PsuProven)
-            {
-                nearLimit = 0;
-                cfg.PsuProven = (int)s.DcWatts;
-                changed = true;
-            }
-            if (!changed) return false;
-
-            PsuDetector.Detect(cfg, gpuMaxWatts, sensors.Hardware.StrongCpu, PsuDetector.UsbDevices());
-            Save();
-            if (settingsWindow != null) settingsWindow.Refresh();
-            win.View.InvalidateVisual();
-            return true;
         }
 
         Drawing.Icon MakeAlarmIcon()

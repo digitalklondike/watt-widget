@@ -12,13 +12,13 @@ Add-Type -Namespace U -Name M -MemberDefinition '[DllImport("user32.dll")] publi
 function Shot($name) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($p); try { $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $p.Save("$PSScriptRoot\$name.png") } catch { "no screenshot: $_" } }
 function Installed { try { [Diagnostics.FileVersionInfo]::GetVersionInfo("$dir\WattWidget.exe").FileVersion } catch { '' } }
 
-[void](New-Item $dir -ItemType Directory); Set-Content "$dir\settings.ini" "Left=100`r`nTop=100`r`nLanguage=en`r`nPsuSource=Estimate`r`nColorOpacity=0.4"
+[void](New-Item $dir -ItemType Directory); Set-Content "$dir\settings.ini" "Left=100`r`nTop=100`r`nLanguage=en`r`nPsuSource=Saved`r`nColorOpacity=0.4"
 $p = New-Object Diagnostics.Process; $p.StartInfo.FileName = "$old\WattWidget.exe"; $p.StartInfo.Arguments = '--install --no-autostart'; $p.StartInfo.UseShellExecute = $false; [void]$p.Start(); [void]$p.WaitForExit(30000)
 Check "old version is installed: $(Installed)" ((Installed) -eq '0.9.0.0')
 Start-Sleep 32; Shot 'update-1-notice'
 
 # where the button is, from the same drawing code
-$cfg = New-Object WattWidget.Settings; $cfg.Language = 'en'; $cfg.PsuSource = 'Estimate'; [WattWidget.L]::Use('en')
+$cfg = New-Object WattWidget.Settings; $cfg.Language = 'en'; $cfg.PsuSource = 'Saved'; [WattWidget.L]::Use('en')
 $latest = (New-Object WattWidget.Updater).Latest(); $v = New-Object WattWidget.WidgetView $cfg; $short = [WattWidget.Updater]::Short($latest)
 $v.SetNotice([WattWidget.L]::T('newVersion', @($short)), $short, [WattWidget.L]::T('update')); $b = $v.NoticeButtonRect
 [void][U.M]::SetCursorPos(100 + $b.X + $b.Width / 2, 100 + $b.Y + $b.Height / 2); Start-Sleep -Milliseconds 400

@@ -11,7 +11,6 @@ namespace WattWidget
     {
         public double CpuLoad = double.NaN, CpuTemp = double.NaN, CpuWatts = double.NaN;
         public double GpuLoad = double.NaN, GpuTemp = double.NaN, GpuWatts = double.NaN;
-        public double GpuMaxWatts = double.NaN; // the card's own power limit
         public double CpuLimit = 95, GpuLimit = 87; // alarm temperatures, from Hardware
         public bool DiscreteGpu = true, Laptop;
         public double BatteryWatts = double.NaN;    // measured, when a laptop runs on its battery
@@ -19,7 +18,7 @@ namespace WattWidget
         public bool CpuTempRough;                   // from a sensor near the processor, not inside it
         public bool CpuBusy;                        // working hard for a while, see Alerts
         public double WallWatts = double.NaN; // estimate, see PowerModel
-        public double PsuLoad = double.NaN;   // 0..1 of the rated output
+        public double PsuLoad = double.NaN;   // 0..1 of the rated output, NaN = the rating is unknown
         public double DcWatts = double.NaN;   // what the power supply gives to the parts
         public double RamUsedGb = double.NaN, RamTotalGb = double.NaN;
         public double RamLoad { get { return RamUsedGb / RamTotalGb * 100; } }
@@ -76,8 +75,9 @@ namespace WattWidget
             double dc = cpu / CpuVrmEfficiency + gpu + (s.Laptop ? LaptopBase : DesktopBase);
             if (s.Laptop) { s.WallWatts = dc / AdapterEfficiency; return; }
             s.DcWatts = dc;
-            s.PsuLoad = dc / cfg.PsuWatts;
-            s.WallWatts = dc / Efficiency(cfg.PsuGrade, s.PsuLoad);
+            double load = dc / cfg.PsuWatts;
+            s.PsuLoad = cfg.PsuKnown ? load : double.NaN;
+            s.WallWatts = dc / Efficiency(cfg.PsuGrade, load);
         }
 
         // For machines without power sensors: from idle to a typical maximum, in step with the load.
@@ -162,7 +162,6 @@ namespace WattWidget
             if (gpu == null || name.Contains("NVIDIA"))
             {
                 nvml.Read(name, out s.GpuLoad, out s.GpuTemp, out s.GpuWatts);
-                s.GpuMaxWatts = nvml.MaxWatts;
                 if (!double.IsNaN(s.GpuLoad)) s.DiscreteGpu = true;
                 if (double.IsNaN(Hardware.GpuMax)) Hardware.GpuMax = nvml.MaxTemp;
             }
@@ -716,12 +715,10 @@ namespace WattWidget
         [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperature(IntPtr device, int sensor, out uint temp);
         [DllImport("nvml.dll")] static extern int nvmlDeviceGetPowerUsage(IntPtr device, out uint milliwatts);
 
-        [DllImport("nvml.dll")] static extern int nvmlDeviceGetPowerManagementDefaultLimit(IntPtr device, out uint milliwatts);
-
         [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperatureThreshold(IntPtr device, int type, out uint temp);
         const int MaxOperating = 3;
 
-        public double MaxWatts = double.NaN, MaxTemp = double.NaN;
+        public double MaxTemp = double.NaN;
         IntPtr device;
         bool ready;
         int retryIn;
@@ -756,7 +753,6 @@ namespace WattWidget
                     ready = true;
                     openedFor = cardName;
                     uint limit;
-                    if (nvmlDeviceGetPowerManagementDefaultLimit(device, out limit) == 0) MaxWatts = limit / 1000.0;
                     if (nvmlDeviceGetTemperatureThreshold(device, MaxOperating, out limit) == 0 && limit >= 70) MaxTemp = limit;
                 }
                 else nvmlShutdown();

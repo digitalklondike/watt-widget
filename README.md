@@ -59,7 +59,7 @@ You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Co
 - **Start with Windows** is in the settings, in the menu and in the install window.
 - Settings also have the theme, language (English, Russian, Ukrainian), opacity, background blur, and which cards and alerts&nbsp;to&nbsp;show.
 
-![Settings](docs/settings.png)
+![Settings](docs/settings-1.7.png)
 
 ## Processor temperature
 
@@ -82,7 +82,7 @@ Without them, some computers, mostly laptops, still have a sensor near the proce
 | Processor load and power | Windows performance counters. Without a power counter, the watts are estimated from the load. |
 | Graphics card | The NVIDIA or AMD driver, or Windows itself for anything else |
 | Watts from the wall | **An estimate**: processor + graphics card + a fixed amount for the rest, divided by the efficiency of the power supply. Only a wall meter gives the exact figure. On battery, a laptop reports the real draw. |
-| Power supply rating | Read over USB from some Corsair and NZXT units. Others report nothing, so it is estimated from your parts and corrected upwards if your computer draws more. |
+| Power supply rating | Read over USB from some Corsair and NZXT units. Some ready-made computers have it written in the motherboard. An ordinary unit tells the computer nothing, so pick the rating from its label in the settings. Until then the widget shows the watts without the load in percent. |
 | Overheating limits | The graphics card's own limit from its driver, and a table of processor families |
 
 **Internet:** the program goes online only to ask GitHub for the number of the latest version, shortly after it starts and then twice a day, and to download an update, or the driver for the processor temperature, when you click the button. It sends nothing about you or your computer. Turn the check off with **Tell me about new versions** in the settings.

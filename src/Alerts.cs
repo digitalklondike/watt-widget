@@ -48,8 +48,7 @@ namespace WattWidget
             Level c = cpu.Current, g = gpu.Current, p = psu.Current, r = ram.Current;
             s.Cpu = cpu.Update(s.CpuTemp, s.CpuLimit - TempWarnBelow, s.CpuLimit, 3);
             s.Gpu = gpu.Update(s.GpuTemp, s.GpuLimit - TempWarnBelow, s.GpuLimit, 3);
-            // With an estimated rating the "limit" is a guess: colour may hint at it, but it must not raise an alarm.
-            s.Psu = psu.Update(s.PsuLoad * 100, PsuLimit - PsuWarnBelow, cfg.PsuKnown ? PsuLimit : double.PositiveInfinity, 4);
+            s.Psu = psu.Update(s.PsuLoad * 100, PsuLimit - PsuWarnBelow, PsuLimit, 4);
             s.Ram = ram.Update(s.RamLoad, RamWarn, RamLimit, 2);
 
             Raise(0, c, s.Cpu, CpuText(s));
