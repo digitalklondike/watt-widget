@@ -4,6 +4,10 @@
 
 A small Windows widget that sits on your desktop and shows what your computer is doing: how many watts it draws from the wall, how loaded and hot the processor and graphics card are, and how much memory is in use.
 
+<a href="https://github.com/digitalklondike/watt-widget/releases/latest/download/WattWidget.exe"><img src="docs/download-en.svg" height="60" alt="Download for Windows"></a>
+
+Free, for 64-bit Windows 10 and 11. The download starts right away: open the file and click **Install**.<br>If Windows shows a blue warning, click **More info**, then **Run anyway**. [Why?](#install)
+
 ![Showreel: watts from the wall, the widget turns from green to red as the computer heats up, an alert appears, then light, muted and compact looks](docs/reel.webp)
 
 <sub>The pictures come from the widget itself, with example numbers.</sub>
