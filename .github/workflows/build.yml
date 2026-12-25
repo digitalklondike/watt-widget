@@ -6,7 +6,7 @@ permissions: { contents: read }
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
@@ -15,10 +15,26 @@ jobs:
       - name: Check the logic
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\logic.ps1
+      - name: Who loads the processor, go to and close
+        timeout-minutes: 3
+        shell: powershell
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\programs.ps1
+      - name: Computers with other or missing sensors
+        timeout-minutes: 3
+        shell: powershell
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\computers.ps1
+      - name: Open the list with the real mouse
+        timeout-minutes: 3
+        shell: powershell
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\click.ps1 -Now
       - name: Install, update and remove on this clean machine
         timeout-minutes: 4
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\install.ps1
+      - name: Turn the processor temperature on and off, driver included
+        timeout-minutes: 5
+        shell: powershell
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\sensor.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

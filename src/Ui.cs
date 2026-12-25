@@ -35,6 +35,59 @@ namespace WattWidget
         }
     }
 
+    /// <summary>Explains what is needed for the processor temperature and turns it on after a yes.</summary>
+    public class SensorWindow : Window
+    {
+        readonly FrameworkElement root;
+        bool busy;
+        public Func<bool, int> Ask = SensorSetup.Ask; // replaced in tests
+
+        public SensorWindow(string theme)
+        {
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ResizeMode = ResizeMode.NoResize;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Topmost = true;
+            Content = root = Ui.Load("Sensor.xaml");
+            Ui.Dress(root, Theme.For(theme));
+            Title = L.T("tTitle");
+            ((FrameworkElement)root.FindName("TitleBar")).MouseLeftButtonDown += delegate { DragMove(); };
+            Button("CloseButton").Click += delegate { Close(); };
+            Button("NoButton").Click += delegate { Close(); };
+            Button("YesButton").Click += delegate { TurnOn(); };
+            PreviewKeyDown += delegate(object s, System.Windows.Input.KeyEventArgs e) { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
+            Say("tAbout", SensorSetup.DriverInstalled ? "tHowReady" : "tHow", "turnOn");
+        }
+
+        System.Windows.Controls.Button Button(string name) { return (System.Windows.Controls.Button)root.FindName(name); }
+
+        void Say(string main, string more, string button)
+        {
+            ((System.Windows.Controls.TextBlock)root.FindName("Main")).Text = L.T(main);
+            ((System.Windows.Controls.TextBlock)root.FindName("More")).Text = L.T(more);
+            Button("YesButton").Content = L.T(button);
+        }
+
+        public async void TurnOn()
+        {
+            if (busy) return;
+            busy = true;
+            Button("YesButton").IsEnabled = false;
+            Button("YesButton").Content = L.T("tWorking");
+            Topmost = false; // the question of Windows must not open under this window
+            int result = await System.Threading.Tasks.Task.Run(() => Ask(true));
+            busy = false;
+            Topmost = true;
+            Button("YesButton").IsEnabled = true;
+            if (result == SensorSetup.Done) { Close(); return; }
+            Say(result == SensorSetup.Declined ? "tDeclined" : result == SensorSetup.NoDownload ? "tNoDownload" : result == SensorSetup.NoReading ? "tNoReading" : "tFailed",
+                result == SensorSetup.Declined ? "tDeclinedMore" : "tNothingLeft", "tAgain");
+        }
+    }
+
     /// <summary>The first thing a new user sees: installs the program or just runs it.</summary>
     public class WelcomeWindow : Window
     {

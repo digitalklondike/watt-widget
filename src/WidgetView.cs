@@ -14,6 +14,8 @@ namespace WattWidget
         const double WallItemW = 108, ChipItemW = 116, RamItemW = 92;
         const int HistorySize = 60;
 
+        public event Action ProgramsToggled, TurnOnClicked;
+        public bool CanTurnOn; // the processor has a sensor that nobody reads yet
         public event Action PinClicked, SettingsClicked, CompactClicked, HideClicked, NoticeAccepted, NoticeClosed;
 
         readonly Settings cfg;
@@ -23,6 +25,7 @@ namespace WattWidget
         readonly List<double> history = new List<double>();
         double cpuStress = double.NaN, gpuStress = double.NaN, psuStress = double.NaN, ramStress = double.NaN; // eased, so colours flow
         string noticeText, noticeShort, noticeButton; // a line under the cards: a new version is out
+        public readonly ProgramPanel Programs = new ProgramPanel(); // under the cards while one of them is open
         bool beat; // flips every second; a critical card breathes with it
 
         static readonly FontFamily Font = new FontFamily("Suisse Int'l, Segoe UI Variable Display, Segoe UI");
@@ -35,7 +38,7 @@ namespace WattWidget
         {
             cfg = settings;
             ApplySettings();
-            MouseMove += delegate { InvalidateVisual(); };
+            MouseMove += delegate { Cursor = PartAt(Mouse.GetPosition(this)) == Part.None ? null : Cursors.Hand; InvalidateVisual(); };
             MouseEnter += delegate { InvalidateVisual(); };
             MouseLeave += delegate { InvalidateVisual(); };
         }
@@ -44,11 +47,13 @@ namespace WattWidget
         public void ApplySettings()
         {
             theme = Theme.For(cfg.Theme);
+            if (Programs.Part == Part.Cpu && !cfg.ShowCpu || Programs.Part == Part.Gpu && !cfg.ShowGpu) Programs.Open(Part.None);
+            double programs = Programs.Part == Part.None ? 0 : ProgramPanel.Height;
             if (cfg.Compact)
             {
                 Width = Math.Max(184, 16 + (cfg.ShowPower ? WallItemW : 0) + (cfg.ShowCpu ? ChipItemW : 0)
                     + (cfg.ShowGpu ? ChipItemW : 0) + (cfg.ShowRam ? RamItemW : 0));
-                Height = CompactH + (noticeText == null ? 0 : NoticeH);
+                Height = CompactH + (programs > 0 ? programs + Edge : 0) + (noticeText == null ? 0 : NoticeH);
             }
             else
             {
@@ -56,6 +61,7 @@ namespace WattWidget
                 double h = 2 * Edge - Gap;
                 if (cfg.ShowPower) h += Gap + (cfg.PsuLine ? PowerH : PowerShortH);
                 if (cfg.ShowCpu || cfg.ShowGpu) h += Gap + ChipH;
+                if (programs > 0) h += Gap + programs;
                 if (cfg.ShowRam) h += Gap + RamH;
                 Height = h + (noticeText == null ? 0 : Gap + NoticeH);
             }
@@ -108,6 +114,8 @@ namespace WattWidget
         {
             if (noticeText != null && NoticeCloseRect.Contains(p)) { if (NoticeClosed != null) NoticeClosed(); return true; }
             if (NoticeButtonRect.Contains(p)) { if (NoticeAccepted != null) NoticeAccepted(); return true; }
+            if (TurnOnRect.Contains(p)) { if (TurnOnClicked != null) TurnOnClicked(); return true; }
+            if (Programs.Click(ProgramsRect, p)) { InvalidateVisual(); return true; }
             Action[] actions = { HideClicked, CompactClicked, PinClicked, SettingsClicked };
             for (int i = 0; i < actions.Length; i++)
                 if (ButtonRect(i).Contains(p))
@@ -116,6 +124,71 @@ namespace WattWidget
                     return true;
                 }
             return false;
+        }
+
+        // ---------- who loads it ----------
+
+        /// <summary>A click on the processor or graphics card, without dragging: opens or closes the list of programs.</summary>
+        public void HandleTap(Point p)
+        {
+            Part part = PartAt(p);
+            if (part != Part.None) Toggle(part);
+        }
+
+        public void Toggle(Part part)
+        {
+            Programs.Open(Programs.Part == part ? Part.None : part);
+            ApplySettings();
+            if (ProgramsToggled != null) ProgramsToggled();
+        }
+
+        public void SetPrograms(List<LoadedProgram> all)
+        {
+            Programs.Update(all, IsMouseOver && ProgramsRect.Contains(Mouse.GetPosition(this)));
+            InvalidateVisual();
+        }
+
+        Part PartAt(Point p)
+        {
+            if (IsMouseOver) for (int i = 0; i < 4; i++) if (ButtonRect(i).Contains(p)) return Part.None;
+            return PartRect(Part.Cpu).Contains(p) ? Part.Cpu : PartRect(Part.Gpu).Contains(p) ? Part.Gpu : Part.None;
+        }
+
+        public Rect PartRect(Part part)
+        {
+            bool cpu = part == Part.Cpu;
+            if (cpu ? !cfg.ShowCpu : !cfg.ShowGpu) return Rect.Empty;
+            if (cfg.Compact)
+            {
+                double x = (cfg.ShowPower ? 14 + WallItemW : 24) + (!cpu && cfg.ShowCpu ? ChipItemW : 0);
+                return new Rect(x - 10, 9, ChipItemW - 4, CompactH - 18);
+            }
+            double w = FullW - 2 * Edge, half = (w - Gap) / 2;
+            bool both = cfg.ShowCpu && cfg.ShowGpu;
+            return new Rect(both && !cpu ? Edge + half + Gap : Edge, ChipsTop, both ? half : w, ChipH);
+        }
+
+        /// <summary>The button in the processor card, in place of a temperature nobody reads.</summary>
+        public Rect TurnOnRect
+        {
+            get
+            {
+                if (!CanTurnOn || cfg.Compact || !cfg.ShowCpu || !double.IsNaN(now.CpuTemp)) return Rect.Empty;
+                Rect card = PartRect(Part.Cpu);
+                double w = Text(L.T("turnOn"), Regular, 12, theme.Text.Ink).Width + 20;
+                return new Rect(card.Right - 12 - w, card.Y + 107, w, 24);
+            }
+        }
+
+        double ChipsTop { get { return Edge + (cfg.ShowPower ? (cfg.PsuLine ? PowerH : PowerShortH) + Gap : 0); } }
+
+        public Rect ProgramsRect
+        {
+            get
+            {
+                if (Programs.Part == Part.None) return Rect.Empty;
+                return new Rect(Edge, cfg.Compact ? CompactH : ChipsTop + ChipH + Gap, Width - 2 * Edge, ProgramPanel.Height);
+            }
         }
 
         // ---------- notice ----------
@@ -179,6 +252,7 @@ namespace WattWidget
         protected override void OnRender(DrawingContext dc)
         {
             if (cfg.Compact) RenderCompact(dc); else RenderFull(dc);
+            if (Programs.Part != Part.None) Programs.Draw(dc, ProgramsRect, theme, IsMouseOver ? Mouse.GetPosition(this) : new Point(-1, -1));
             if (noticeText != null) DrawNotice(dc);
         }
 
@@ -196,9 +270,10 @@ namespace WattWidget
             {
                 bool both = cfg.ShowCpu && cfg.ShowGpu;
                 double cw = both ? (w - Gap) / 2 : w;
-                if (cfg.ShowCpu) DrawChip(dc, new Rect(Edge, y, cw, ChipH), L.T("cpu"), now.CpuLoad, now.CpuTemp, now.CpuWatts, now.Cpu, cpuStress, cpuCard);
-                if (cfg.ShowGpu) DrawChip(dc, new Rect(both ? Edge + cw + Gap : Edge, y, cw, ChipH), L.T("gpu"), now.GpuLoad, now.GpuTemp, now.GpuWatts, now.Gpu, gpuStress, gpuCard);
+                if (cfg.ShowCpu) DrawChip(dc, Part.Cpu, new Rect(Edge, y, cw, ChipH), L.T("cpu"), now.CpuLoad, now.CpuTemp, now.CpuWatts, now.Cpu, cpuStress, cpuCard);
+                if (cfg.ShowGpu) DrawChip(dc, Part.Gpu, new Rect(both ? Edge + cw + Gap : Edge, y, cw, ChipH), L.T("gpu"), now.GpuLoad, now.GpuTemp, now.GpuWatts, now.Gpu, gpuStress, gpuCard);
                 y += ChipH + Gap;
+                if (Programs.Part != Part.None) y += ProgramPanel.Height + Gap;
             }
             if (cfg.ShowRam) DrawRam(dc, new Rect(Edge, y, w, RamH));
             if (IsMouseOver) DrawButtons(dc);
@@ -270,7 +345,7 @@ namespace WattWidget
             dc.DrawEllipse(brush, null, last, 2.5, 2.5);
         }
 
-        void DrawChip(DrawingContext dc, Rect r, string title, double load, double temp, double watts, Level level, double stress, LensCard card)
+        void DrawChip(DrawingContext dc, Part part, Rect r, string title, double load, double temp, double watts, Level level, double stress, LensCard card)
         {
             bool alarm = level == Level.Critical;
             Inks ink = alarm ? Theme.OnAlarm : theme.Text;
@@ -278,9 +353,15 @@ namespace WattWidget
 
             double x = r.X + 16, right = r.Right - 16;
             dc.DrawText(Text(title, Regular, 12, ink.Soft), new Point(x, r.Y + 14));
+            // A small arrow: there is more behind this card.
+            if (Programs.Part == part || PartAt(Mouse.GetPosition(this)) == part)
+            {
+                FormattedText arrow = Text(Programs.Part == part ? "\uE70E" : "\uE70D", IconFace, 10, ink.Ink);
+                dc.DrawText(arrow, new Point(right - arrow.Width, r.Y + 17));
+            }
             DrawValue(dc, Number(load), "%", 44, 17, x - 2, r.Y + 75, ink.Ink, ink.Dim);
             DrawTicks(dc, x, r.Y + 90, right - x, (int)Math.Round((right - x) / 5.9) + 1, 7, load / 100, ink);
-            Baseline(dc, Text(Temp(temp), Regular, 18, ink.Ink), x, r.Y + 124);
+            Baseline(dc, Text((part == Part.Cpu && now.CpuTempRough ? "~" : "") + Temp(temp), Regular, 18, ink.Ink), x, r.Y + 124);
 
             // The corner shows watts, unless there is something more important to say.
             string note = Number(watts) + " " + L.T("w");
@@ -288,6 +369,17 @@ namespace WattWidget
             if (alarm) { note = L.T("overheat"); noteInk = ink.Ink; }
             else if (level == Level.Warning) { note = L.T("hot"); noteInk = WarningInk(); }
             else if (double.IsNaN(temp) && !double.IsNaN(load)) note = L.T("nosensor");
+            Rect on = part == Part.Cpu ? TurnOnRect : Rect.Empty;
+            if (!on.IsEmpty)
+            {
+                bool hot = IsMouseOver && on.Contains(Mouse.GetPosition(this));
+                if (hot) dc.PushOpacity(0.85);
+                dc.DrawRoundedRectangle(ink.Ink, null, on, 12, 12);
+                FormattedText w = Text(L.T("turnOn"), Regular, 12, new SolidColorBrush(theme.Card));
+                dc.DrawText(w, new Point(on.X + (on.Width - w.Width) / 2, on.Y + (on.Height - w.Height) / 2));
+                if (hot) dc.Pop();
+                return;
+            }
             FormattedText n = Text(note, Regular, 12, noteInk);
             Baseline(dc, n, right - n.Width, r.Y + 124);
         }
@@ -417,6 +509,7 @@ namespace WattWidget
         public static string Number(double v) { return double.IsNaN(v) ? "—" : Math.Round(v).ToString(CultureInfo.InvariantCulture); }
         public static string Temp(double v) { return double.IsNaN(v) ? "—" : Number(v) + "°"; }
 
+        public static FormattedText Icon(string s, double size, Brush brush) { return Text(s, IconFace, size, brush); }
         public static FormattedText Label(string s, double size, Brush brush) { return Text(s, Regular, size, brush); }
 
         static double Clamp(double v) { return Math.Max(0, Math.Min(1, v)); }

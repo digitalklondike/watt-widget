@@ -14,6 +14,10 @@ A small Windows widget that sits on your desktop and shows what your computer is
 
 **It warns you.** If something overheats or a known power supply reaches its limit, a red banner appears with a short sound and advice on what to do. Each kind of alert can be turned off.
 
+**It names the culprit.** When the processor or graphics card gets hot, the widget says which program is behind it. Click either card to see the three programs that load it most, go to one of them, or close it. Closing is always confirmed, works like the cross in the window's corner, and lets the program ask to save first.
+
+![The widget names Google Chrome as the cause of the heat, lists the three busiest programs and asks before closing](docs/programs.png)
+
 **It sets itself up.** It recognises your processor and graphics card and uses the limits for those models, so there is nothing to configure.
 
 **It looks the way you like.** Dark or light, bright or muted colours, only the cards you need, or one compact line.
@@ -55,19 +59,23 @@ You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Co
 
 ## Processor temperature
 
-Windows does not give programs the processor temperature. The widget takes it from any of these if one is running:
+Everything else is found by itself, but Windows does not give programs the processor temperature. Press **Turn on** in the processor card and the widget reads the sensor itself: Intel Core and every AMD Ryzen.
+
+Windows allows that only through a driver and asks for permission once. The widget downloads the open, signed [PawnIO](https://pawnio.eu/) driver if it is not there yet and adds a small service that reads only the temperature. The widget itself keeps running without administrator rights. The settings turn it off and remove it again. Some anti-cheat programs may dislike drivers.
+
+Without it the widget takes the temperature from any of these if one is running:
 
 - [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards)
 - [Core Temp](https://www.alcpu.com/CoreTemp/)
 - [HWiNFO](https://www.hwinfo.com/), with **Shared Memory Support** turned on in its settings
 
-Everything else works without them.
+Without them, some computers, mostly laptops, still have a sensor near the processor that Windows can read. The widget uses it once it is sure the sensor is real, and marks the figure with ~. If there is no such sensor, the widget says so, and names the program that has kept the processor busy for a minute instead of the one that heats it.
 
 ## Where the numbers come from
 
 | What | How |
 | --- | --- |
-| Processor load and power | Windows performance counters |
+| Processor load and power | Windows performance counters. Without a power counter, the watts are estimated from the load. |
 | Graphics card | The NVIDIA or AMD driver, or Windows itself for anything else |
 | Watts from the wall | **An estimate**: processor + graphics card + a fixed amount for the rest, divided by the efficiency of the power supply. Only a wall meter gives the exact figure. On battery, a laptop reports the real draw. |
 | Power supply rating | Read over USB from some Corsair and NZXT units. Others report nothing, so it is estimated from your parts and corrected upwards if your computer draws more. |
@@ -89,7 +97,7 @@ cd watt-widget
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-`tests\logic.ps1` runs the checks. `tests\install.ps1` and `tests\update.ps1` install the program for real, so they are meant for a clean machine.
+`tests\logic.ps1`, `tests\programs.ps1` and `tests\computers.ps1` run the checks. `tests\click.ps1` takes the mouse for a few seconds. `tests\install.ps1` and `tests\update.ps1` install the program for real, so they are meant for a clean machine.
 
 Released files are built by [GitHub Actions](.github/workflows/build.yml) from this code. To verify a download:
 
@@ -99,4 +107,4 @@ gh attestation verify WattWidget.exe --repo digitalklondike/watt-widget
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The two sensor modules in [src/pawnio](src/pawnio) are from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules), LGPL 2.1.

@@ -33,6 +33,7 @@ namespace WattWidget
     {
         public const int TempWarnBelow = 7, PsuWarnBelow = 10; // degrees and percent before the limit
         public const int PsuLimit = 90; // percent of the rating; the load is calculated, so keep a margin
+        public const int BlameFrom = 15; // percent: below this no single program is the cause
         public const int RamWarn = 90, RamLimit = 96;
         static readonly TimeSpan Quiet = TimeSpan.FromMinutes(10); // do not repeat the same notification sooner
 
@@ -57,9 +58,30 @@ namespace WattWidget
             Raise(3, r, s.Ram, new[] { L.T("ramAlert"), L.T("ramAdvice", L.T("ramUsed", s.RamUsedGb, s.RamTotalGb)) });
         }
 
+        int busyFor, calmFor;
+
+        /// <summary>True once the processor has been working hard for a minute. For computers that do not tell its temperature.</summary>
+        public bool Busy(double load)
+        {
+            if (load >= BusyLoad) { busyFor++; calmFor = 0; }
+            else if (!(load >= CalmLoad) && ++calmFor >= 10) busyFor = 0;
+            else if (busyFor < BusyAfter) busyFor = Math.Max(0, busyFor - 1);
+            return busyFor >= BusyAfter;
+        }
+        const double BusyLoad = 85, CalmLoad = 60;
+        const int BusyAfter = 60; // seconds
+        /// <summary>A little earlier than that, so that the name is ready in time.</summary>
+        public bool SoonBusy { get { return busyFor >= BusyAfter - 4; } }
+
+        /// <summary>The program to name, or null when none of them stands out.</summary>
+        public static LoadedProgram Blame(System.Collections.Generic.List<LoadedProgram> busiestFirst)
+        {
+            return busiestFirst == null || busiestFirst.Count == 0 || busiestFirst[0].Load < BlameFrom ? null : busiestFirst[0];
+        }
+
         // Title and advice
-        public static string[] CpuText(Sample s) { return new[] { L.T("cpuAlert", WidgetView.Temp(s.CpuTemp)), L.T("cpuAdvice") }; }
-        public static string[] GpuText(Sample s) { return new[] { L.T("gpuAlert", WidgetView.Temp(s.GpuTemp)), L.T("gpuAdvice") }; }
+        public static string[] CpuText(Sample s) { return new[] { L.T("cpuAlert", WidgetView.Temp(s.CpuTemp)), s.CpuBy == null ? L.T("cpuAdvice") : L.T("cpuBlame", s.CpuBy.Name, WidgetView.Number(s.CpuBy.Load)) }; }
+        public static string[] GpuText(Sample s) { return new[] { L.T("gpuAlert", WidgetView.Temp(s.GpuTemp)), s.GpuBy == null ? L.T("gpuAdvice") : L.T("gpuBlame", s.GpuBy.Name, WidgetView.Number(s.GpuBy.Load)) }; }
         public static string[] PsuText(Sample s) { return new[] { L.T("psuFull"), L.T("psuAdvice", WidgetView.Number(s.PsuLoad * 100)) }; }
 
         void Raise(int id, Level before, Level after, string[] text)

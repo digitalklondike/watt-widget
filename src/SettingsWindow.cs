@@ -15,6 +15,7 @@ namespace WattWidget
     public class SettingsWindow : Window
     {
         public event Action Changed, PreviewRequested, ReportRequested, UpdateRequested;
+        public event Action<bool> SensorRequested; // true: turn on
         public Version NewVersion; // null: nothing newer is known
 
         readonly Settings cfg;
@@ -58,6 +59,7 @@ namespace WattWidget
                 if (ReportRequested != null) ReportRequested();
                 Find<Button>("ReportButton").Content = L.T("sCopied");
             };
+            Find<Button>("SensorButton").Click += delegate { if (SensorRequested != null) SensorRequested(!SensorWorks); };
             PreviewKeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); };
 
             BindSwitch("ShowPower", () => cfg.ShowPower, v => cfg.ShowPower = v);
@@ -85,6 +87,9 @@ namespace WattWidget
             Refresh();
         }
 
+        /// <summary>The widget's own service is there and brings a temperature.</summary>
+        bool SensorWorks { get { return SensorSetup.Installed && hw.HasCpuTemp; } }
+
         /// <summary>Shows the current settings, in the current theme and language.</summary>
         public void Refresh()
         {
@@ -102,7 +107,10 @@ namespace WattWidget
                 Found("Gpu", hw.GpuName, hw.DiscreteGpu ? L.T("alarmFrom", hw.GpuLimit) : L.T("builtIn"));
                 Found("Psu", cfg.Laptop ? "" : cfg.PsuSource == "Usb" ? cfg.PsuModel : L.T("sPower"), L.T(cfg.PsuKnown ? "psuRating" : "psuAbout", cfg.PsuWatts));
                 string note = cfg.Laptop || cfg.PsuSource == "Usb" ? "" : L.T(cfg.PsuKnown ? "psuFromSaved" : "psuFromParts");
-                if (!hw.HasCpuTemp) note = (note + " " + L.T("needSensor")).Trim();
+                if (!hw.HasCpuTemp) note = (note + " " + L.T(hw.SensorPossible ? "canTurnOn" : "needSensor")).Trim();
+                var sensor = Find<Button>("SensorButton");
+                sensor.Visibility = SensorSetup.Installed || hw.SensorPossible && !hw.HasCpuTemp ? Visibility.Visible : Visibility.Collapsed;
+                sensor.Content = L.T(SensorWorks ? "tOff" : "tOn");
                 var text = Find<TextBlock>("FoundNote");
                 text.Text = note;
                 text.Visibility = note == "" ? Visibility.Collapsed : Visibility.Visible;

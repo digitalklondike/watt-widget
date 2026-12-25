@@ -14,6 +14,7 @@ namespace WattWidget
         public double GpuMax = double.NaN;   // the same for the graphics card, from its driver
         public bool Laptop, DiscreteGpu;
         public bool HasCpuTemp;              // some program shares the processor temperature
+        public bool SensorPossible;          // the widget could read it itself, see CpuSensor
         public bool StrongCpu { get { return Regex.IsMatch(CpuName, @"i9-|Ultra 9|Ryzen 9|Threadripper"); } }
 
         const double CpuMargin = 5, GpuMargin = 6, UnknownGpuLimit = 87, HottestGpuLimit = 95;
@@ -21,9 +22,22 @@ namespace WattWidget
         public static Hardware Detect()
         {
             var h = new Hardware { Laptop = PowerDeterminePlatformRoleEx(2) == 2 };
-            using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
-                if (k != null) h.SetCpu(k.GetValue("ProcessorNameString") as string ?? "", k.GetValue("Identifier") as string ?? "");
+            string name, id;
+            Cpu(out name, out id);
+            h.SetCpu(name, id);
+            h.SensorPossible = CpuSensor.Supported(id);
             return h;
+        }
+
+        public static void Cpu(out string name, out string id)
+        {
+            name = id = "";
+            using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+            {
+                if (k == null) return;
+                name = k.GetValue("ProcessorNameString") as string ?? "";
+                id = k.GetValue("Identifier") as string ?? "";
+            }
         }
 
         [DllImport("powrprof.dll")] static extern int PowerDeterminePlatformRoleEx(int version); // 1 = desktop, 2 = mobile
@@ -155,7 +169,7 @@ namespace WattWidget
         {
             temp = double.NaN;
             byte[] d = Ask(handle, PerfData, 64);
-            if (d == null) return false;
+            if (d == null) return Ask(handle, AdapterType, 4) != null; // still there, it just does not tell: old drivers, virtual machines
             double t = BitConverter.ToUInt32(d, 56) / 10.0;
             if (t > 0 && t < 150) temp = t; // 0 = the driver does not report it
             return true;

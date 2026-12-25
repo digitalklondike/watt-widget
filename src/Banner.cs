@@ -11,7 +11,7 @@ namespace WattWidget
     /// <summary>The bright red banner at the top of the screen. It never takes focus from a game or a program.</summary>
     public class BannerWindow : Window
     {
-        public event Action Dismissed;
+        public event Action Dismissed, ActionClicked;
         readonly BannerView view = new BannerView();
         public bool Shown { get; private set; }
 
@@ -30,14 +30,20 @@ namespace WattWidget
             SourceInitialized += delegate { NativeWindow.MakeOverlay(this, false); };
             MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {
-                if (BannerView.Button.Contains(e.GetPosition(view)) && Dismissed != null) Dismissed();
+                Point p = e.GetPosition(view);
+                if (view.Button.Contains(p) && Dismissed != null) Dismissed();
+                else if (view.ActionButton.Contains(p) && ActionClicked != null) ActionClicked();
             };
         }
 
-        public void Present(string title, string advice, Rect area)
+        /// <param name="action">Words for a second button, or null.</param>
+        public void Present(string title, string advice, string action, Rect area)
         {
             view.Title = title;
             view.Advice = advice;
+            double width = view.Width;
+            view.SetAction(action);
+            if (Shown) Left -= (view.Width - width) / 2;
             view.InvalidateVisual();
             if (!Shown)
             {
@@ -63,15 +69,26 @@ namespace WattWidget
 
     class BannerView : FrameworkElement
     {
-        public static readonly Rect Button = new Rect(404, 28, 104, 40);
+        const double Plain = 528, ActionW = 104;
         public string Title = "", Advice = "";
+        string action;
+
+        public Rect Button { get { return new Rect(Width - 124, 28, 104, 40); } }
+        public Rect ActionButton { get { return action == null ? Rect.Empty : new Rect(Width - 124 - 8 - ActionW, 28, ActionW, 40); } }
+
+        public void SetAction(string words)
+        {
+            action = words;
+            Width = Plain + (words == null ? 0 : ActionW + 8);
+        }
+
         readonly LensCard card = new LensCard();
 
         public BannerView()
         {
-            Width = 528;
+            Width = Plain;
             Height = 96;
-            MouseMove += delegate(object s, MouseEventArgs e) { Cursor = Button.Contains(e.GetPosition(this)) ? Cursors.Hand : null; };
+            MouseMove += delegate(object s, MouseEventArgs e) { Point p = e.GetPosition(this); Cursor = Button.Contains(p) || ActionButton.Contains(p) ? Cursors.Hand : null; };
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -85,7 +102,7 @@ namespace WattWidget
 
             FormattedText title = WidgetView.Label(Title, 17, Theme.OnAlarm.Ink);
             FormattedText advice = WidgetView.Label(Advice, 12.5, Theme.OnAlarm.Soft);
-            advice.MaxTextWidth = Button.X - 84 - 14;
+            advice.MaxTextWidth = (action == null ? Button.X : ActionButton.X) - 84 - 14;
             advice.LineHeight = 16;
             double y = (Height - title.Height - 3 - advice.Height) / 2;
             dc.DrawText(title, new Point(84, y));
@@ -94,6 +111,11 @@ namespace WattWidget
             dc.DrawRoundedRectangle(Theme.OnAlarm.Ink, null, Button, 20, 20);
             FormattedText ok = WidgetView.Label(L.T("gotIt"), 13, new SolidColorBrush(Theme.Alarm.Center));
             dc.DrawText(ok, new Point(Button.X + (Button.Width - ok.Width) / 2, Button.Y + (Button.Height - ok.Height) / 2));
+            if (action == null) return;
+            Rect a = ActionButton;
+            dc.DrawRoundedRectangle(null, new Pen(Theme.OnAlarm.Soft, 1), new Rect(a.X + 0.5, a.Y + 0.5, a.Width - 1, a.Height - 1), 20, 20);
+            FormattedText t = WidgetView.Label(action, 13, Theme.OnAlarm.Ink);
+            dc.DrawText(t, new Point(a.X + (a.Width - t.Width) / 2, a.Y + (a.Height - t.Height) / 2));
         }
     }
 

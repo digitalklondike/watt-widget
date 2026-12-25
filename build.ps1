@@ -42,13 +42,14 @@ if (-not (Test-Path $icon)) {
     $w.Close()
 }
 
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll',
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll', 'System.ServiceProcess.dll',
         'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll' | ForEach-Object { "/r:$fw\$_" }
 # For the blur: descriptions of the Windows composition engine, part of Windows 10 and 11
 $refs += 'System.Runtime.dll', 'System.Numerics.dll', 'System.Numerics.Vectors.dll', 'System.Runtime.WindowsRuntime.dll', 'System.Runtime.InteropServices.WindowsRuntime.dll' | ForEach-Object { "/r:$fw\$_" }
 $refs += 'Windows.UI', 'Windows.Foundation', 'Windows.Graphics', 'Windows.System' | ForEach-Object { "/r:$env:WINDIR\System32\WinMetadata\$_.winmd" }
 & "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /warn:4 `
-    "/out:$Out" "/resource:$root\src\Settings.xaml,Settings.xaml" "/resource:$root\src\Styles.xaml,Styles.xaml" "/resource:$root\src\Welcome.xaml,Welcome.xaml" "/win32icon:$icon" "/win32manifest:$root\src\app.manifest" $refs `
+    "/out:$Out" "/resource:$root\src\Settings.xaml,Settings.xaml" "/resource:$root\src\Styles.xaml,Styles.xaml" "/resource:$root\src\Welcome.xaml,Welcome.xaml" "/resource:$root\src\Sensor.xaml,Sensor.xaml" `
+    "/resource:$root\src\pawnio\IntelMSR.bin,IntelMSR.bin" "/resource:$root\src\pawnio\AMDFamily17.bin,AMDFamily17.bin" "/win32icon:$icon" "/win32manifest:$root\src\app.manifest" $refs `
     (Get-ChildItem "$root\src\*.cs").FullName
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 Get-Item $Out | Select-Object Name, Length, LastWriteTime

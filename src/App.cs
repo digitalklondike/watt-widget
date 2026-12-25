@@ -13,7 +13,7 @@ using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("Watt Widget")]
 [assembly: AssemblyProduct("Watt Widget")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace WattWidget
@@ -25,6 +25,7 @@ namespace WattWidget
         const double MaxBlur = 30; // in WPF units; more only turns into an even colour
         bool clickThrough, blurMissing;
         double blur;
+        double wantedTop = double.NaN; // where the user put it, while a taller widget had to move up
         Backdrop backdrop;
 
         public WidgetWindow(Settings cfg)
@@ -75,8 +76,12 @@ namespace WattWidget
 
         void OnPress(object sender, MouseButtonEventArgs e)
         {
-            if (View.HandleClick(e.GetPosition(View))) return;
+            Point p = e.GetPosition(View);
+            if (View.HandleClick(p)) return;
+            double left = Left, top = Top;
             DragMove();
+            if (Left == left && Top == top) View.HandleTap(p); // pressed, but not dragged
+            else wantedTop = double.NaN;
             KeepOnScreen();
             if (Moved != null) Moved();
         }
@@ -89,6 +94,17 @@ namespace WattWidget
 
         /// <summary>Another always-on-top window may have covered the widget: go back above it.</summary>
         public void BringUp() { NativeWindow.Raise(this, Topmost); UpdateBlur(); }
+
+        /// <summary>After the height has changed: near the bottom of the screen the widget grows upwards, and later returns to its place.</summary>
+        public void Fit()
+        {
+            if (double.IsNaN(wantedTop)) wantedTop = Top;
+            Top = wantedTop;
+            KeepOnScreen();
+        }
+
+        /// <summary>The place to remember, whatever is open right now.</summary>
+        public double PlaceTop { get { return double.IsNaN(wantedTop) ? Top : wantedTop; } }
 
         /// <summary>Brings the widget back if its monitor was unplugged or it was dragged past an edge.</summary>
         public void KeepOnScreen()
@@ -112,6 +128,12 @@ namespace WattWidget
         readonly bool saveSettings;
         readonly SensorReader sensors = new SensorReader();
         readonly Alerts alerts = new Alerts();
+        readonly ProgramList programs = new ProgramList();
+        Part heated, bannerPart; // what the line in the widget and the banner are about
+        bool cpuHeatClosed, gpuHeatClosed;
+        string noticeShown;
+        bool tempKnown;
+        SensorWindow sensorWindow;
         readonly WidgetWindow win;
         readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
         readonly Drawing.Icon calmIcon, alarmIcon;
@@ -159,11 +181,14 @@ namespace WattWidget
             win.View.CompactClicked += delegate { cfg.Compact = !cfg.Compact; ApplySettings(); };
             win.View.HideClicked += delegate { SetVisible(false); };
             win.View.SettingsClicked += OpenSettings;
-            win.View.NoticeAccepted += Update;
+            win.View.NoticeAccepted += delegate { if (heated != Part.None) ShowPrograms(heated); else Update(); };
+            win.View.ProgramsToggled += ProgramsToggled;
+            win.View.TurnOnClicked += delegate { TurnSensor(true); };
             win.View.NoticeClosed += CloseNotice;
             win.MouseRightButtonUp += delegate { tray.ContextMenuStrip.Show(Forms.Cursor.Position); };
             alerts.BecameCritical += Notify;
             banner.Dismissed += DismissBanner;
+            banner.ActionClicked += delegate { ShowPrograms(bannerPart); DismissBanner(); };
             previewEnd.Tick += delegate { EndPreview(); };
 
             calmIcon = Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
@@ -204,13 +229,19 @@ namespace WattWidget
             reading = true;
             try
             {
-                Sample s = await Task.Run(() => sensors.Read());
+                Part open = win.View.Programs.Part;
+                Sample s = await Task.Run(() => ReadAll(open));
                 PowerModel.Apply(s, cfg);
                 if (SizePsu(s)) PowerModel.Apply(s, cfg);
                 last = s;
                 alerts.Apply(s, cfg);
+                win.View.CanTurnOn = sensors.Hardware.SensorPossible;
+                bool known = !double.IsNaN(s.CpuTemp) && !s.CpuTempRough;
                 win.View.Update(s);
+                if (known != tempKnown) { tempKnown = known; if (settingsWindow != null) settingsWindow.Refresh(); }
+                if (open != Part.None && open == win.View.Programs.Part) win.View.SetPrograms(open == Part.Cpu ? programs.Cpu : programs.Gpu);
                 UpdateBanner(s);
+                UpdateHeat(s);
 
                 bool critical = s.Cpu == Level.Critical || s.Gpu == Level.Critical || s.Psu == Level.Critical || s.Ram == Level.Critical;
                 win.SetGlass(critical ? 1 : cfg.Opacity, cfg.Blur); // an alarm must not be half invisible
@@ -223,6 +254,53 @@ namespace WattWidget
             }
             catch (Exception e) { Log.Once(e); } // one bad reading on unusual hardware must not close the program
             finally { reading = false; }
+        }
+
+        /// <summary>Sensors, and the programs behind the load when someone looks at them or it is getting hot.</summary>
+        Sample ReadAll(Part open)
+        {
+            Sample s = sensors.Read();
+            const int Early = Alerts.TempWarnBelow + 3; // so that the name is ready when the warning comes
+            s.CpuBusy = alerts.Busy(s.CpuLoad) && double.IsNaN(s.CpuTemp);
+            bool cpu = open == Part.Cpu || s.CpuTemp >= s.CpuLimit - Early || alerts.SoonBusy && double.IsNaN(s.CpuTemp), gpu = open == Part.Gpu || s.GpuTemp >= s.GpuLimit - Early;
+            if (!cpu && !gpu) return s;
+            programs.Read(cpu, gpu, gpu ? sensors.GpuByProcess() : null);
+            s.CpuBy = cpu ? Alerts.Blame(programs.Cpu) : null;
+            s.GpuBy = gpu ? Alerts.Blame(programs.Gpu) : null;
+            return s;
+        }
+
+        async void ProgramsToggled()
+        {
+            win.Fit();
+            Part open = win.View.Programs.Part;
+            if (last != null) UpdateHeat(last);
+            if (open == Part.None || reading) return;
+            reading = true; // the starting point right now, so the figures come with the next tick
+            try { await Task.Run(() => ReadAll(open)); }
+            catch (Exception e) { Log.Once(e); }
+            finally { reading = false; }
+        }
+
+        void ShowPrograms(Part part)
+        {
+            if (!win.IsVisible) SetVisible(true);
+            if (part != Part.None && win.View.Programs.Part != part) win.View.Toggle(part);
+        }
+
+        /// <summary>A line under the cards that names the program, from the first warning on.</summary>
+        void UpdateHeat(Sample s)
+        {
+            if (s.Cpu == Level.Normal && !s.CpuBusy) cpuHeatClosed = false;
+            if (s.Gpu == Level.Normal) gpuHeatClosed = false;
+            Part open = win.View.Programs.Part;
+            bool cpu = (s.Cpu != Level.Normal || s.CpuBusy) && s.CpuBy != null && !cpuHeatClosed && open != Part.Cpu;
+            bool gpu = s.Gpu != Level.Normal && s.GpuBy != null && !gpuHeatClosed && open != Part.Gpu;
+            heated = cpu && (!gpu || s.Cpu >= s.Gpu) ? Part.Cpu : gpu ? Part.Gpu : Part.None;
+            if (updating) heated = Part.None;
+            if (heated == Part.None) { ShowNewVersion(); return; }
+            string name = (heated == Part.Cpu ? s.CpuBy : s.GpuBy).Name;
+            Notice(L.T(heated == Part.Cpu && s.CpuBusy ? "loads" : "heats", name), name, L.T("show"));
         }
 
         // ---------- actions ----------
@@ -242,7 +320,7 @@ namespace WattWidget
             double right = win.Left + win.View.Width, oldWidth = win.View.Width;
             win.View.ApplySettings();
             if (win.View.Width != oldWidth) win.Left = right - win.View.Width; // resize around the right edge, where the button is
-            if (win.IsVisible) win.KeepOnScreen();
+            if (win.IsVisible) win.Fit();
             win.SetPinned(cfg.Pinned);
             win.SetClickThrough(cfg.ClickThrough);
             win.SetGlass(cfg.Opacity, cfg.Blur);
@@ -262,12 +340,31 @@ namespace WattWidget
                 settingsWindow.PreviewRequested += PreviewAlert;
                 settingsWindow.ReportRequested += CopyReport;
                 settingsWindow.UpdateRequested += Update;
+                settingsWindow.SensorRequested += TurnSensor;
                 settingsWindow.NewVersion = newVersion;
                 settingsWindow.Refresh();
                 settingsWindow.Closed += delegate { settingsWindow = null; };
                 settingsWindow.Show();
             }
             settingsWindow.Activate();
+        }
+
+        /// <summary>The processor temperature without help from other programs.</summary>
+        async void TurnSensor(bool on)
+        {
+            if (!on)
+            {
+                await Task.Run(() => SensorSetup.Ask(false));
+                if (settingsWindow != null) settingsWindow.Refresh();
+                return;
+            }
+            if (sensorWindow == null)
+            {
+                sensorWindow = new SensorWindow(cfg.Theme);
+                sensorWindow.Closed += delegate { sensorWindow = null; if (settingsWindow != null) settingsWindow.Refresh(); };
+                sensorWindow.Show();
+            }
+            sensorWindow.Activate();
         }
 
         void CopyReport()
@@ -283,7 +380,7 @@ namespace WattWidget
             Sample s = last ?? new Sample();
             Func<double, string> n = v => double.IsNaN(v) ? "n/a" : Math.Round(v, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             return "Watt Widget " + Setup.ThisVersion.ToString(3) + ", Windows " + Environment.OSVersion.Version + (h.Laptop ? ", laptop" : ", desktop")
-                + "\nCPU: " + h.CpuName + ", load " + n(s.CpuLoad) + " %, " + n(s.CpuTemp) + " C, " + n(s.CpuWatts) + " W, alarm at " + n(s.CpuLimit) + " C"
+                + "\nCPU: " + h.CpuName + ", load " + n(s.CpuLoad) + " %, " + n(s.CpuTemp) + (s.CpuTempRough ? " C (near it), " : SensorSetup.Installed ? " C (own sensor), " : " C, ") + n(s.CpuWatts) + " W, alarm at " + n(s.CpuLimit) + " C"
                 + "\nGPU: " + h.GpuName + (s.DiscreteGpu ? "" : " (built in)") + ", load " + n(s.GpuLoad) + " %, " + n(s.GpuTemp) + " C, " + n(s.GpuWatts) + " W, alarm at " + n(s.GpuLimit) + " C"
                 + "\nPower supply: " + (h.Laptop ? "n/a" : cfg.PsuWatts + " W, " + cfg.PsuSource + " " + cfg.PsuModel).TrimEnd()
                 + "\nRAM: " + n(s.RamUsedGb) + " of " + n(s.RamTotalGb) + " GB";
@@ -317,19 +414,30 @@ namespace WattWidget
             string v = newVersion == null ? "" : Updater.Short(newVersion);
             update.Visible = newVersion != null;
             update.Text = L.T("updateTo", v);
+            if (heated != Part.None) return; // the line is taken; it comes back when things cool down
             if (newVersion == null || !cfg.Updates || cfg.SkipVersion == v) Notice(null, null, null);
             else Notice(L.T("newVersion", v), v, L.T("update"));
         }
 
         void Notice(string text, string shortText, string button)
         {
+            string all = text + "|" + shortText + "|" + button;
+            if (all == noticeShown) return;
+            noticeShown = all;
             win.View.SetNotice(text, shortText, button);
-            if (win.IsVisible) win.KeepOnScreen();
+            if (win.IsVisible) win.Fit();
         }
 
         /// <summary>The cross: this version is not mentioned in the widget again, the next one is.</summary>
         void CloseNotice()
         {
+            if (heated != Part.None)
+            {
+                if (heated == Part.Cpu) cpuHeatClosed = true; else gpuHeatClosed = true;
+                heated = Part.None;
+                ShowNewVersion();
+                return;
+            }
             if (newVersion != null) cfg.SkipVersion = Updater.Short(newVersion);
             if (updating) Notice(null, null, null); else ShowNewVersion();
             Save();
@@ -389,7 +497,8 @@ namespace WattWidget
             {
                 previewEnd.Stop(); // a real alarm takes over the example
                 string[] text = danger == 0 ? Alerts.PsuText(s) : danger == 1 ? Alerts.CpuText(s) : Alerts.GpuText(s);
-                banner.Present(text[0], text[1], win.ScreenArea());
+                bannerPart = danger == 1 && s.CpuBy != null ? Part.Cpu : danger == 2 && s.GpuBy != null ? Part.Gpu : Part.None;
+                banner.Present(text[0], text[1], bannerPart == Part.None ? null : L.T("show"), win.ScreenArea());
             }
 
             // Repeats only while the banner is there to be answered; never more often than every 20 seconds.
@@ -416,7 +525,8 @@ namespace WattWidget
             if (bannerFor >= 0 && cfg.Banner) return; // a real one is on screen
             Rect area = settingsWindow == null ? win.ScreenArea()
                 : NativeWindow.ScreenArea(settingsWindow.Left + settingsWindow.ActualWidth / 2, settingsWindow.Top + settingsWindow.ActualHeight / 2);
-            banner.Present(L.T("exampleTitle"), L.T("exampleText"), area);
+            bannerPart = Part.None;
+            banner.Present(L.T("exampleTitle"), L.T("exampleText"), null, area);
             previewEnd.Stop();
             previewEnd.Start();
         }
@@ -470,7 +580,7 @@ namespace WattWidget
             }
         }
 
-        void SavePlace() { cfg.Left = win.Left; cfg.Top = win.Top; Save(); }
+        void SavePlace() { cfg.Left = win.Left; cfg.Top = win.PlaceTop; Save(); }
         void Save() { if (saveSettings) cfg.Save(); }
 
         public void Quit()
@@ -598,9 +708,16 @@ namespace WattWidget
         [STAThread]
         static int Main(string[] args)
         {
+            // The service and its setup have nothing to do with the user's settings.
+            if (args.Length > 0 && args[0] == SensorSetup.ServiceArgument) { System.ServiceProcess.ServiceBase.Run(new SensorService()); return 0; }
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e) { Log.Once((Exception)e.ExceptionObject); };
             Func<string, bool> has = a => Array.IndexOf(args, a) >= 0;
             bool test = has("--test"), quiet = has("--quiet") || has("--install");
+            if (has(SensorSetup.TurnOnArgument) || has(SensorSetup.TurnOffArgument))
+            {
+                try { return has(SensorSetup.TurnOnArgument) ? SensorSetup.TurnOn() : SensorSetup.TurnOff(); }
+                catch (Exception e) { Log.Once(e); return SensorSetup.Failed; }
+            }
             Settings cfg = test ? new Settings() : Settings.Load();
             L.Use(cfg.Language);
             if (!test)
@@ -662,6 +779,7 @@ namespace WattWidget
         static int Remove(bool quiet)
         {
             StopRunning();
+            if (SensorSetup.Installed) SensorSetup.Ask(false); // Windows asks for permission; after a "no" it stays in the list of programs
             Setup.Current.Uninstall();
             if (!quiet) Say(L.T("removed"));
             Setup.Current.FinishRemoval();
