@@ -13,7 +13,7 @@ using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("Watt Widget")]
 [assembly: AssemblyProduct("Watt Widget")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace WattWidget
@@ -94,6 +94,13 @@ namespace WattWidget
 
         /// <summary>Another always-on-top window may have covered the widget: go back above it.</summary>
         public void BringUp() { NativeWindow.Raise(this, Topmost); UpdateBlur(); }
+
+        /// <summary>The user asked to see the widget: put it above the other windows, pinned or not.</summary>
+        public void ComeToFront()
+        {
+            if (Topmost) NativeWindow.Raise(this, true); else NativeWindow.RaiseOnce(this);
+            UpdateBlur();
+        }
 
         /// <summary>After the height has changed: near the bottom of the screen the widget grows upwards, and later returns to its place.</summary>
         public void Fit()
@@ -282,7 +289,7 @@ namespace WattWidget
 
         void ShowPrograms(Part part)
         {
-            if (!win.IsVisible) SetVisible(true);
+            if (!win.IsVisible || !cfg.Pinned) SetVisible(true); // not pinned: other windows may cover it
             if (part != Part.None && win.View.Programs.Part != part) win.View.Toggle(part);
         }
 
@@ -305,7 +312,7 @@ namespace WattWidget
 
         public void SetVisible(bool on)
         {
-            if (on) { win.Show(); win.KeepOnScreen(); win.BringUp(); } else win.Hide();
+            if (on) { win.Show(); win.KeepOnScreen(); win.ComeToFront(); } else win.Hide();
             cfg.Visible = on;
             Save();
         }

@@ -23,6 +23,10 @@ jobs:
         timeout-minutes: 3
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\computers.ps1
+      - name: A click on the tray icon shows a covered widget
+        timeout-minutes: 3
+        shell: powershell
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\front.ps1
       - name: Open the list with the real mouse
         timeout-minutes: 3
         shell: powershell

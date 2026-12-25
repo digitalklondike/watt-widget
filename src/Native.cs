@@ -37,6 +37,18 @@ namespace WattWidget
             if (h != IntPtr.Zero) SetWindowPos(h, topmost ? new IntPtr(-1) : IntPtr.Zero, 0, 0, 0, 0, KeepPlaceNoActivate);
         }
 
+        /// <summary>
+        /// Above every ordinary window, without staying there. Windows ignores a plain request to go above the window in
+        /// use, so the widget becomes an always-on-top window for a moment.
+        /// </summary>
+        public static void RaiseOnce(Window w)
+        {
+            IntPtr h = new WindowInteropHelper(w).Handle;
+            if (h == IntPtr.Zero) return;
+            SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, KeepPlaceNoActivate);
+            SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, KeepPlaceNoActivate);
+        }
+
         [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Box box);
 

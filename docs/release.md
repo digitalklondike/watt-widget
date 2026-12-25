@@ -1,12 +1,8 @@
-**New in 1.8**
-- The big card shows only measured watts: processor + graphics card. The figure "from the wall" is gone: it was partly a guess and could be far off.
-- If a sensor is missing, the widget says so instead of guessing.
-- Below is the power supply: "at least 33% of 750 W", because the other parts have no sensors. If its rating is not found, you can pick it.
+**New in 1.9**
+- A click on the icon near the clock now shows the widget even if other windows cover it. Before, nothing happened when the widget was not pinned.
 
-**Что нового в 1.8**
-- Большая карточка показывает только измеренные ватты: процессор + видеокарта. Числа «из розетки» больше нет: оно было отчасти догадкой и могло сильно ошибаться.
-- Если датчика нет, виджет так и пишет, а не прикидывает.
-- Снизу блок питания: «не меньше 33% из 750 Вт», потому что у остальных деталей датчиков нет. Если мощность не определилась, её можно выбрать.
+**Что нового в 1.9**
+- Щелчок по значку у часов теперь показывает виджет, даже если он закрыт другими окнами. Раньше, если виджет не был закреплён, ничего не происходило.
 
 ---
 

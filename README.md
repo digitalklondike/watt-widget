@@ -101,7 +101,7 @@ cd watt-widget
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-`tests\logic.ps1`, `tests\programs.ps1` and `tests\computers.ps1` run the checks. `tests\click.ps1` takes the mouse for a few seconds. `tests\install.ps1` and `tests\update.ps1` install the program for real, so they are meant for a clean machine.
+`tests\logic.ps1`, `tests\programs.ps1` and `tests\computers.ps1` run the checks. `tests\front.ps1` opens a window for a few seconds, `tests\click.ps1` takes the mouse. `tests\install.ps1` and `tests\update.ps1` install the program for real, so they are meant for a clean machine.
 
 Released files are built by [GitHub Actions](.github/workflows/build.yml) from this code. To verify a download:
 
