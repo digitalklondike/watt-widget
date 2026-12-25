@@ -1,3 +1,5 @@
+<a href="https://www.linkedin.com/in/nikitahoriachko/"><img src="docs/linkedin.svg" align="right" height="36" alt="LinkedIn"></a>
+
 # Watt Widget
 
 **English** · [Русский](README.ru.md) · [Українська](README.uk.md)
@@ -14,13 +16,13 @@ A small Windows widget that sits on your desktop and shows what your computer is
 
 **It warns you.** If something overheats or a known power supply reaches its limit, a red banner appears with a short sound and advice on what to do. Each kind of alert can be turned off.
 
-**It names the culprit.** When the processor or graphics card gets hot, the widget says which program is behind it. Click either card to see the three programs that load it most, go to one of them, or close it. Closing is always confirmed, works like the cross in the window's corner, and lets the program ask to save first.
+**It names the culprit.** When the processor or graphics card gets hot, the widget says which program is behind it. Click either card to see the three programs that load it most, go to one of them, or close it. Closing is always confirmed, works like the cross in the window's corner, and lets the program ask&nbsp;to&nbsp;save&nbsp;first.
 
 ![The widget names Google Chrome as the cause of the heat, lists the three busiest programs and asks before closing](docs/programs.png)
 
 **It sets itself up.** It recognises your processor and graphics card and uses the limits for those models, so there is nothing to configure.
 
-**It looks the way you like.** Dark or light, bright or muted colours, only the cards you need, or one compact line.
+**It looks the way you like.** Dark or light, bright or muted colours, only the cards you need, or one&nbsp;compact&nbsp;line.
 
 ![Dark, light and muted looks](docs/looks.png)
 
@@ -28,7 +30,7 @@ A small Windows widget that sits on your desktop and shows what your computer is
 
 ![Background blur from 0 to 100 percent](docs/blur.gif)
 
-**It updates from the widget.** When a new version is out, a line appears under the cards. Update with one click or close it.
+**It updates from the widget.** A new version shows up as a line under the cards. One click installs&nbsp;it.
 
 ![Compact view with a notice about a new version](docs/update.png)
 
@@ -42,7 +44,7 @@ A small Windows widget that sits on your desktop and shows what your computer is
 
 It installs only for you, without administrator rights. **Run without installing** just starts it.
 
-You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Control is on in Windows 11, it blocks unsigned programs and there is no "Run anyway" button; you can [build the program yourself](#build-it-yourself) to read what you run, but Smart App Control may still block the result.
+You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Control is on in Windows 11, it blocks unsigned programs and there is no "Run anyway" button; you can [build the program yourself](#build-it-yourself) to read what you run, but Smart App Control may still block&nbsp;the&nbsp;result.
 
 **Update:** when a new version is out, a line appears at the bottom of the widget. Click **Update** and it downloads and replaces itself, keeping your settings. The cross hides the line until the next version. You can also download the new file and open it.
 
@@ -50,10 +52,10 @@ You need 64-bit Windows 11, or Windows 10 version 1903 or newer. If Smart App Co
 
 ## Use
 
-- Drag the widget anywhere. Hover over it for the pin, compact view, settings and hide buttons.
+- Drag the widget anywhere. Hover over it for the pin, compact view, settings and hide&nbsp;buttons.
 - Right-click the widget or its icon near the clock for the menu.
 - **Start with Windows** is in the settings, in the menu and in the install window.
-- Settings also have the theme, language (English, Russian, Ukrainian), opacity, background blur, and which cards and alerts to show.
+- Settings also have the theme, language (English, Russian, Ukrainian), opacity, background blur, and which cards and alerts&nbsp;to&nbsp;show.
 
 ![Settings](docs/settings.png)
 
@@ -81,11 +83,11 @@ Without them, some computers, mostly laptops, still have a sensor near the proce
 | Power supply rating | Read over USB from some Corsair and NZXT units. Others report nothing, so it is estimated from your parts and corrected upwards if your computer draws more. |
 | Overheating limits | The graphics card's own limit from its driver, and a table of processor families |
 
-**Internet:** the program goes online only to ask GitHub for the number of the latest version, shortly after it starts and then twice a day, and to download an update when you click the button. It sends nothing about you or your computer. Turn the check off with **Tell me about new versions** in the settings.
+**Internet:** the program goes online only to ask GitHub for the number of the latest version, shortly after it starts and then twice a day, and to download an update, or the driver for the processor temperature, when you click the button. It sends nothing about you or your computer. Turn the check off with **Tell me about new versions** in the settings.
 
 ## What has been tested
 
-Tested on a desktop with an Intel processor and an NVIDIA card. Support for AMD graphics cards, laptops and USB power supplies has only been tested with simulated data. If something looks wrong on your computer, click **Copy details for a bug report** in the settings and [open an issue](https://github.com/digitalklondike/watt-widget/issues/new/choose).
+Tested on a desktop with an Intel processor and an NVIDIA card. Support for AMD processors and graphics cards, laptops and USB power supplies has only been tested with simulated data. If something looks wrong on your computer, click **Copy details for a bug report** in the settings and [open an issue](https://github.com/digitalklondike/watt-widget/issues/new/choose).
 
 ## Build it yourself
 
